@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eze Dashboard — Monitor de Mercado</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600;700&display=swap');
+:root{
+  --bg:#0a0d12;--bg2:#0f1318;--bg3:#151b24;--bg4:#1c2430;
+  --border:#1e2a38;--border2:#263040;
+  --text:#e2e8f0;--text2:#8899aa;--text3:#556070;
+  --green:#00e5a0;--green2:#00b87a;--green-dim:rgba(0,229,160,.15);
+  --red:#ff4d6a;--red-dim:rgba(255,77,106,.15);
+  --yellow:#f5c842;--blue:#4d9fff;--orange:#ff8c42;
+  --mono:'Space Mono',monospace;--sans:'DM Sans',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden;}
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:var(--bg2);}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+/* ===== TICKER TAPE ===== */
+.ticker-tape{background:var(--bg2);border-bottom:1px solid var(--border);overflow:hidden;height:32px;display:flex;align-items:center;}
+.ticker-inner{display:flex;animation:scroll-left 45s linear infinite;white-space:nowrap;}
+.ticker-item{display:inline-flex;align-items:center;gap:6px;padding:0 18px;font-family:var(--mono);font-size:11px;border-right:1px solid var(--border);}
+.ticker-item .sym{color:var(--text);font-weight:700;}
+.ticker-item .price{color:var(--text2);}
+.ticker-item .chg.pos{color:var(--green);}
+.ticker-item .chg.neg{color:var(--red);}
+@keyframes scroll-left{0%{transform:translateX(0);}100%{transform:translateX(-50%);}}
+
+/* ===== TOP NAV ===== */
+.topnav{display:flex;align-items:center;justify-content:space-between;padding:10px 20px;background:var(--bg2);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;}
+.nav-brand{display:flex;align-items:center;gap:10px;cursor:pointer;}
+.nav-avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--green),var(--blue));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:var(--bg);}
+.nav-title{font-family:var(--mono);font-size:14px;color:var(--green);font-weight:700;}
+.nav-sub{font-size:11px;color:var(--text3);margin-left:4px;}
+.nav-right{display:flex;align-items:center;gap:8px;}
+.live-badge{display:flex;align-items:center;gap:5px;background:rgba(0,229,160,.1);border:1px solid rgba(0,229,160,.3);border-radius:20px;padding:4px 10px;font-size:11px;color:var(--green);font-family:var(--mono);}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 1.5s ease infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+.status-badge{font-size:10px;padding:3px 9px;border-radius:10px;font-family:var(--mono);font-weight:700;}
+.status-badge.real{background:rgba(0,229,160,.15);color:var(--green);border:1px solid rgba(0,229,160,.4);}
+.status-badge.loading{background:rgba(77,159,255,.15);color:var(--blue);border:1px solid rgba(77,159,255,.4);animation:blink .8s ease infinite;}
+.status-badge.error{background:rgba(255,77,106,.15);color:var(--red);border:1px solid rgba(255,77,106,.4);}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.5;}}
+.btn{background:var(--bg3);border:1px solid var(--border2);color:var(--text2);padding:5px 12px;border-radius:6px;font-size:11px;cursor:pointer;font-family:var(--sans);transition:all .2s;}
+.btn:hover{border-color:var(--green);color:var(--green);}
+.btn-primary{background:var(--green);color:var(--bg);border-color:var(--green);font-weight:700;}
+.btn-primary:hover{background:var(--green2);}
+.btn-sm{padding:3px 8px;font-size:10px;}
+#last-update{font-size:11px;color:var(--text3);font-family:var(--mono);}
+
+/* ===== LOADING OVERLAY ===== */
+.loading-overlay{position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;}
+.loading-overlay.hidden{display:none;}
+.load-logo{font-family:var(--mono);font-size:32px;color:var(--green);font-weight:700;}
+.load-bar{width:320px;height:3px;background:var(--bg3);border-radius:2px;overflow:hidden;}
+.load-bar-fill{height:100%;background:linear-gradient(90deg,var(--green),var(--blue));border-radius:2px;transition:width .4s ease;}
+.load-status{font-size:12px;color:var(--text3);font-family:var(--mono);}
+.load-detail{font-size:11px;color:var(--text3);max-width:320px;text-align:center;}
+
+/* ===== ERROR PANEL ===== */
+.error-panel{background:rgba(255,77,106,.08);border:1px solid rgba(255,77,106,.3);border-radius:12px;padding:24px;margin:20px;text-align:center;max-width:500px;margin:20px auto;}
+.error-panel h3{color:var(--red);font-family:var(--mono);margin-bottom:10px;}
+.error-panel p{color:var(--text3);font-size:13px;line-height:1.6;margin-bottom:14px;}
+.error-solutions{text-align:left;font-size:12px;color:var(--text2);background:var(--bg3);border-radius:8px;padding:12px;margin-bottom:14px;}
+.error-solutions li{margin-bottom:6px;padding-left:4px;}
+
+/* ===== PAGES ===== */
+.page{display:none;padding:16px 20px;}
+
+/* ===== HOME ===== */
+#page-home{flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 100px);position:relative;overflow:hidden;}
+.floating-tickers{position:absolute;inset:0;pointer-events:none;}
+.float-tick{position:absolute;font-family:var(--mono);font-size:12px;animation:float-fade 6s ease-in-out infinite;}
+.float-tick.pos{color:var(--green2);}
+.float-tick.neg{color:var(--red);}
+@keyframes float-fade{0%,100%{opacity:.3;transform:translateY(0);}50%{opacity:.8;transform:translateY(-8px);}}
+.home-center{text-align:center;z-index:1;background:radial-gradient(ellipse 600px 400px at center,rgba(0,229,160,.05) 0%,transparent 70%);padding:60px 40px;}
+.home-avatar{width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,var(--green),var(--blue));display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;color:var(--bg);margin:0 auto 20px;box-shadow:0 0 40px rgba(0,229,160,.3);}
+.home-title{font-family:var(--mono);font-size:36px;color:var(--text);font-weight:700;margin-bottom:8px;letter-spacing:-1px;}
+.home-title span{color:var(--green);}
+.home-sub{color:var(--text2);font-size:14px;margin-bottom:40px;}
+.home-menu{display:flex;flex-direction:column;gap:12px;width:320px;margin:0 auto;}
+.home-card{background:var(--bg3);border:1px solid var(--border2);border-radius:12px;padding:18px 20px;display:flex;align-items:center;gap:14px;cursor:pointer;transition:all .2s;}
+.home-card:hover{border-color:var(--green);transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,229,160,.1);}
+.home-card-icon{font-size:24px;}
+.home-card-title{font-size:15px;font-weight:600;color:var(--text);}
+.home-card-sub{font-size:12px;color:var(--text3);}
+
+/* ===== BACK BUTTON ===== */
+.back-btn{display:inline-flex;align-items:center;gap:6px;background:var(--bg3);border:1px solid var(--border2);color:var(--text2);padding:6px 12px;border-radius:8px;font-size:12px;cursor:pointer;margin-bottom:14px;transition:all .2s;}
+.back-btn:hover{border-color:var(--green);color:var(--green);}
+
+/* ===== STAT CARDS ===== */
+.stats-row{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:16px;}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;cursor:pointer;transition:all .2s;}
+.stat-card.rs-active{border-color:var(--green);background:rgba(0,229,160,.05);}
+.stat-label{font-size:11px;color:var(--text3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px;}
+.stat-value{font-family:var(--mono);font-size:24px;font-weight:700;color:var(--green);}
+.stat-value.blue{color:var(--blue);}
+.stat-value.yellow{color:var(--yellow);}
+.stat-value.orange{color:var(--orange);}
+.stat-sub{font-size:11px;color:var(--text3);margin-top:4px;}
+
+/* ===== FILTER BAR ===== */
+.filter-bar{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 14px;}
+.filter-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;}
+.filter-select{background:var(--bg3);border:1px solid var(--border2);color:var(--text2);padding:5px 10px;border-radius:6px;font-size:12px;cursor:pointer;font-family:var(--sans);outline:none;}
+.filter-select:focus{border-color:var(--green);}
+.filter-divider{width:1px;height:20px;background:var(--border2);}
+
+/* ===== GRID LAYOUTS ===== */
+.grid-main{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+.section-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+
+/* ===== PANEL ===== */
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:16px;overflow:hidden;}
+.panel-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px;}
+.panel-sub{font-size:11px;color:var(--text3);margin-bottom:14px;}
+.panel-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;}
+.chart-container{position:relative;width:100%;}
+
+/* ===== TABLES ===== */
+.score-table,.scanner-table,.pos-table,.fci-table{width:100%;border-collapse:collapse;font-size:12px;}
+.score-table th,.scanner-table th,.pos-table th,.fci-table th{text-align:left;padding:6px 8px;color:var(--text3);font-size:10px;text-transform:uppercase;border-bottom:1px solid var(--border);font-weight:500;white-space:nowrap;}
+.score-table td,.scanner-table td,.pos-table td,.fci-table td{padding:7px 8px;border-bottom:1px solid rgba(30,42,56,.5);}
+.score-table tr:hover td,.scanner-table tr:hover td,.pos-table tr:hover td,.fci-table tr:hover td{background:rgba(255,255,255,.02);}
+.ticker-chip{background:var(--bg3);border:1px solid var(--border2);padding:2px 7px;border-radius:4px;font-family:var(--mono);font-size:11px;font-weight:700;color:var(--text);}
+.score-badge{display:inline-block;padding:2px 8px;border-radius:4px;font-family:var(--mono);font-size:12px;font-weight:700;}
+.score-badge.green{background:rgba(0,229,160,.2);color:var(--green);}
+.score-badge.blue{background:rgba(77,159,255,.2);color:var(--blue);}
+.score-badge.yellow{background:rgba(245,200,66,.2);color:var(--yellow);}
+.progress-bar{height:4px;border-radius:2px;background:var(--bg4);overflow:hidden;width:100px;}
+.progress-fill{height:100%;border-radius:2px;}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;}
+.dot.green{background:var(--green);}
+.dot.red{background:var(--red);}
+.mcap-badge{padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600;}
+.mcap-badge.mega{background:rgba(77,159,255,.2);color:var(--blue);}
+.mcap-badge.large{background:rgba(0,229,160,.15);color:var(--green);}
+.mcap-badge.mid{background:rgba(245,200,66,.15);color:var(--yellow);}
+
+/* ===== SEMAFORO ===== */
+.semaforo-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+.semaforo-card{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px;}
+.semaforo-card.vol-inusual{border-color:var(--orange);}
+.sem-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+.sem-ticker{font-family:var(--mono);font-weight:700;font-size:13px;}
+.sem-chg{font-family:var(--mono);font-size:11px;}
+.sem-chg.pos{color:var(--green);}
+.sem-chg.neg{color:var(--red);}
+.sem-row{display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px;}
+.sem-label{color:var(--text3);}
+.sem-val{font-family:var(--mono);font-size:11px;}
+.sem-val.green{color:var(--green);}
+.sem-val.red{color:var(--red);}
+.sem-val.orange{color:var(--orange);}
+.vol-badge{padding:1px 6px;border-radius:3px;font-size:10px;font-family:var(--mono);font-weight:700;}
+.vol-badge.inusual{background:rgba(255,140,66,.2);color:var(--orange);}
+
+/* ===== RSI NOTA ===== */
+.rsi-note{font-size:10px;color:var(--text3);background:var(--bg3);border-radius:4px;padding:3px 8px;display:inline-block;margin-top:4px;}
+
+/* ===== PORTFOLIO ===== */
+.portfolio-stats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:16px;}
+.port-stat{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;}
+.port-label{font-size:11px;color:var(--text3);margin-bottom:4px;text-transform:uppercase;}
+.port-value{font-family:var(--mono);font-size:18px;font-weight:700;}
+.port-value.green{color:var(--green);}
+.port-value.red{color:var(--red);}
+.port-value.blue{color:var(--blue);}
+.port-sub{font-size:11px;color:var(--text3);margin-top:3px;}
+.portfolio-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+#donut-canvas{max-width:260px;max-height:260px;margin:0 auto;display:block;}
+.positions-panel,.fci-panel{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;}
+.pos-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.pos-pnl.pos{color:var(--green);}
+.pos-pnl.neg{color:var(--red);}
+.tipo-pill{padding:1px 6px;border-radius:10px;font-size:9px;font-weight:700;text-transform:uppercase;}
+.tipo-pill.cedear{background:rgba(77,159,255,.2);color:var(--blue);}
+.tipo-pill.etf{background:rgba(0,229,160,.15);color:var(--green);}
+.tipo-pill.arg{background:rgba(245,200,66,.15);color:var(--yellow);}
+.tipo-pill.fci{background:rgba(167,139,250,.2);color:#a78bfa;}
+.price-real{color:var(--text);}
+.price-sim{color:var(--text3);}
+
+/* ===== MODAL ===== */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);}
+.modal-overlay.hidden{display:none;}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:28px;width:520px;max-width:96vw;max-height:92vh;overflow-y:auto;}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:20px;}
+.form-group{margin-bottom:14px;}
+.form-label{font-size:11px;color:var(--text3);text-transform:uppercase;margin-bottom:5px;display:block;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.form-input{width:100%;background:var(--bg3);border:1px solid var(--border2);color:var(--text);padding:9px 12px;border-radius:8px;font-size:13px;font-family:var(--sans);outline:none;transition:border-color .2s;}
+.form-input:focus{border-color:var(--green);}
+.form-select{width:100%;background:var(--bg3);border:1px solid var(--border2);color:var(--text);padding:9px 12px;border-radius:8px;font-size:13px;font-family:var(--sans);outline:none;}
+.modal-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:20px;}
+.form-hint{font-size:11px;color:var(--text3);margin-top:5px;line-height:1.5;}
+.form-hint.warn{color:var(--yellow);}
+.form-hint.ok{color:var(--green);}
+.form-hint.err{color:var(--red);}
+
+/* ===== TICKER SEARCH ===== */
+.ticker-search-wrap{position:relative;}
+.ticker-search-input{width:100%;background:var(--bg3);border:1px solid var(--border2);color:var(--text);padding:9px 12px;border-radius:8px;font-size:13px;font-family:var(--mono);outline:none;transition:border-color .2s;text-transform:uppercase;}
+.ticker-search-input:focus{border-color:var(--green);}
+.ticker-dropdown{position:absolute;top:100%;left:0;right:0;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;max-height:220px;overflow-y:auto;z-index:100;display:none;margin-top:2px;}
+.ticker-dropdown.open{display:block;}
+.ticker-opt{padding:8px 12px;cursor:pointer;font-size:12px;display:flex;justify-content:space-between;align-items:center;transition:background .1s;}
+.ticker-opt:hover,.ticker-opt.focused{background:var(--bg4);}
+.ticker-opt-sym{font-family:var(--mono);font-weight:700;color:var(--text);}
+.ticker-opt-name{font-size:11px;color:var(--text3);}
+.ticker-opt-type{font-size:10px;padding:1px 6px;border-radius:3px;font-weight:700;}
+.ticker-validate-row{display:flex;align-items:center;gap:8px;margin-top:6px;min-height:18px;}
+.validate-spin{display:inline-block;width:12px;height:12px;border:2px solid var(--border2);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ===== TIPO SELECTOR ===== */
+.tipo-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:4px;}
+.tipo-btn{background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:10px 8px;cursor:pointer;transition:all .2s;text-align:center;}
+.tipo-btn.active{border-color:var(--green);background:rgba(0,229,160,.08);}
+.tipo-btn-name{font-size:12px;font-weight:600;color:var(--text);}
+.tipo-btn-sub{font-size:10px;color:var(--text3);margin-top:2px;}
+
+/* ===== MISC ===== */
+.empty-msg{text-align:center;color:var(--text3);padding:40px 0;font-size:13px;}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text3);}
+.legend-dot{width:8px;height:8px;border-radius:50%;}
+.menu-tabs{display:flex;gap:2px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:3px;}
+.menu-tab{padding:5px 14px;border-radius:6px;font-size:12px;cursor:pointer;color:var(--text2);transition:all .15s;font-weight:500;}
+.menu-tab.active{background:var(--green);color:var(--bg);font-weight:700;}
+.menu-tab:hover:not(.active){color:var(--text);background:var(--bg4);}
+input[type=range]{accent-color:var(--green);cursor:pointer;}
+.update-vcn-btn{background:none;border:1px solid var(--border2);border-radius:4px;color:var(--text3);font-size:10px;padding:2px 6px;cursor:pointer;}
+.update-vcn-btn:hover{border-color:var(--yellow);color:var(--yellow);}
+.rs-hint{font-size:10px;color:var(--text3);margin-bottom:8px;}
+.rs-hint span{color:var(--green);}
+
+@media(max-width:1200px){.stats-row,.portfolio-stats{grid-template-columns:repeat(3,1fr);}.semaforo-grid{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:800px){.grid-main,.section-row,.portfolio-grid{grid-template-columns:1fr;}.stats-row,.portfolio-stats{grid-template-columns:repeat(2,1fr);}.tipo-grid{grid-template-columns:1fr 1fr;}}
+</style>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div class="loading-overlay" id="loading-overlay">
+  <div class="load-logo">EZE ▸</div>
+  <div class="load-bar"><div class="load-bar-fill" id="load-bar-fill" style="width:0%"></div></div>
+  <div class="load-status" id="load-status">Iniciando conexión...</div>
+  <div class="load-detail" id="load-detail">Conectando con Yahoo Finance para obtener datos en tiempo real</div>
+</div>
+
+<!-- TICKER TAPE -->
+<div class="ticker-tape"><div class="ticker-inner" id="ticker-tape-inner"></div></div>
+
+<!-- TOP NAV -->
+<div class="topnav">
+  <div class="nav-brand" onclick="showPage('home')">
+    <div class="nav-avatar">E</div>
+    <div>
+      <span class="nav-title">Eze Dashboard</span>
+      <span class="nav-sub">Monitor de mercado</span>
+    </div>
+  </div>
+  <div class="nav-right">
+    <div class="menu-tabs">
+      <div class="menu-tab" id="tab-dashboard" onclick="showPage('dashboard')">📊 Dashboard</div>
+      <div class="menu-tab" id="tab-portfolio" onclick="showPage('portfolio')">💼 Cartera</div>
+    </div>
+    <span id="status-badge" class="status-badge loading">CARGANDO</span>
+    <div class="live-badge"><div class="live-dot"></div> VIVO</div>
+    <span id="last-update">—</span>
+    <button class="btn btn-primary" onclick="loadAllData(true)">↻ Actualizar</button>
+  </div>
+</div>
+
+<!-- HOME PAGE -->
+<div id="page-home" class="page">
+  <div class="floating-tickers" id="floating-tickers"></div>
+  <div class="home-center">
+    <div class="home-avatar">E</div>
+    <div class="home-title"><span>Eze</span> Dashboard</div>
+    <div class="home-sub">Monitor técnico de CEDEARs y mercados globales</div>
+    <div class="home-menu">
+      <div class="home-card" onclick="showPage('dashboard')">
+        <div class="home-card-icon">📊</div>
+        <div><div class="home-card-title">Dashboard</div><div class="home-card-sub">Indicadores técnicos en tiempo real</div></div>
+      </div>
+      <div class="home-card" onclick="showPage('portfolio')">
+        <div class="home-card-icon">💼</div>
+        <div><div class="home-card-title">Seguimiento de Cartera</div><div class="home-card-sub">Tus posiciones y rendimiento</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DASHBOARD PAGE -->
+<div id="page-dashboard" class="page">
+  <button class="back-btn" onclick="showPage('home')">← Inicio</button>
+
+  <!-- Error panel (shown when data fails) -->
+  <div id="dash-error" style="display:none;">
+    <div class="error-panel">
+      <h3>⚠️ Sin datos en tiempo real</h3>
+      <p>No se pudo conectar con Yahoo Finance. Verificá tu conexión a internet e intentá de nuevo.</p>
+      <div class="error-solutions">
+        <li>Desactivá cualquier bloqueador de anuncios o VPN</li>
+        <li>Probá desde otra red (ej: datos móviles)</li>
+        <li>Si el problema persiste, Yahoo Finance puede estar temporalmente caído</li>
+        <li>Nota: Esta herramienta NO funciona con datos simulados para el Score</li>
+      </div>
+      <button class="btn btn-primary" onclick="loadAllData(true)">↻ Reintentar conexión</button>
+    </div>
+  </div>
+
+  <div id="dash-content" style="display:none;">
+    <!-- Filter bar -->
+    <div class="filter-bar">
+      <span class="filter-label">Tipo</span>
+      <select class="filter-select" id="filter-tipo" onchange="applyFilters()">
+        <option value="todos">Todos</option>
+        <option value="cedear">CEDEAR</option>
+        <option value="etf">ETF</option>
+      </select>
+      <span class="filter-label">Market Cap</span>
+      <select class="filter-select" id="filter-mcap" onchange="applyFilters()">
+        <option value="todos">Todos</option>
+        <option value="mega">Mega Cap</option>
+        <option value="large">Large Cap</option>
+        <option value="mid">Mid Cap</option>
+      </select>
+      <span class="filter-label">Sector</span>
+      <select class="filter-select" id="filter-sector" onchange="applyFilters()">
+        <option value="todos">Todos</option>
+        <option value="Technology">Technology</option>
+        <option value="Healthcare">Healthcare</option>
+        <option value="Energy">Energy</option>
+        <option value="Consumer Cyclical">Consumer Cyclical</option>
+        <option value="Financial">Financial</option>
+        <option value="Industrials">Industrials</option>
+        <option value="Materials">Materials</option>
+        <option value="Communications">Communications</option>
+      </select>
+      <span class="filter-label">Volumen</span>
+      <select class="filter-select" id="filter-vol" onchange="applyFilters()">
+        <option value="todos">Todos</option>
+        <option value="si">Solo inusual</option>
+      </select>
+      <div class="filter-divider"></div>
+      <span class="filter-label">RS mín</span>
+      <input type="range" min="0" max="100" value="0" id="filter-rs-min" oninput="document.getElementById('filter-rs-val').textContent=this.value; applyFilters()" style="width:80px;">
+      <span id="filter-rs-val" style="font-size:11px;font-family:var(--mono);color:var(--text);min-width:24px;">0</span>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-card" id="stat-activos" onclick="setRSFilter(null)">
+        <div class="stat-label">Tickers activos</div>
+        <div class="stat-value" id="s-activos">—</div>
+        <div class="stat-sub">con filtros aplicados</div>
+      </div>
+      <div class="stat-card" id="stat-ema200" onclick="setRSFilter('ema200')">
+        <div class="stat-label">Sobre EMA/SMA200 ▣</div>
+        <div class="stat-value green" id="s-ema200">—</div>
+        <div class="stat-sub">tendencia alcista</div>
+      </div>
+      <div class="stat-card" id="stat-rs70" onclick="setRSFilter('rs70')">
+        <div class="stat-label">Eze Score &gt;70 ▣</div>
+        <div class="stat-value blue" id="s-rs70">—</div>
+        <div class="stat-sub">fuerza relativa alta</div>
+      </div>
+      <div class="stat-card" id="stat-sma50" onclick="setRSFilter('sma50')">
+        <div class="stat-label">Sobre SMA50 ▣</div>
+        <div class="stat-value" id="s-sma50">—</div>
+        <div class="stat-sub">mediano plazo</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Vol Inusual Hoy</div>
+        <div class="stat-value orange" id="s-volinusual">—</div>
+        <div class="stat-sub">+50% sobre promedio</div>
+      </div>
+      <div class="stat-card" id="stat-calidad" onclick="setRSFilter('calidad')">
+        <div class="stat-label">Candidatos Calidad ▣</div>
+        <div class="stat-value yellow" id="s-calidad">—</div>
+        <div class="stat-sub">RS≥60 + medias + vol baja</div>
+      </div>
+    </div>
+    <div class="rs-hint" id="rs-hint">▣ Hacé clic en una tarjeta para resaltar esos tickers en el mapa de fuerza relativa.</div>
+
+    <!-- RS Map + Eze Score -->
+    <div class="grid-main">
+      <div class="panel">
+        <div class="panel-title">Mapa de Fuerza Relativa</div>
+        <div class="panel-sub" id="rs-map-sub">Eze Score vs Dist. Máx 52S — tamaño = market cap</div>
+        <div class="chart-container" style="height:320px;"><canvas id="rs-map-canvas"></canvas></div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>RS&gt;70</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--yellow)"></div>RS 40-70</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div>RS&lt;40</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--orange)"></div>Vol inusual</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#263040"></div>Sin filtro</div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Eze Score</div>
+        <div class="panel-sub">Score compuesto 0–100 por criterios técnicos</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+          <span style="font-size:11px;color:var(--text3)">Min criterios:</span>
+          <select class="filter-select" id="score-min-crit" onchange="renderEzeScore()">
+            <option value="0">0+</option><option value="2" selected>2+</option>
+            <option value="3">3+</option><option value="4">4+</option><option value="5">5+</option>
+          </select>
+          <span style="font-size:11px;color:var(--text3)">Mostrar:</span>
+          <select class="filter-select" id="score-top" onchange="renderEzeScore()">
+            <option value="10">Top 10</option><option value="20" selected>Top 20</option>
+            <option value="30">Top 30</option><option value="50">Top 50</option>
+          </select>
+        </div>
+        <div style="overflow-y:auto;max-height:340px;">
+          <table class="score-table">
+            <thead><tr>
+              <th>TICKER</th><th>EZE SCORE</th><th>PROGRESO</th>
+              <th>RS</th><th>VOL REL</th><th>EMA200</th><th>SMA50</th><th>+25%MÍN</th><th>VOL&lt;0.8</th>
+            </tr></thead>
+            <tbody id="eze-score-body"><tr><td colspan="9" class="empty-msg">Cargando...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="rsi-note">* RSI calculado desde precio vs rango 52S + momentum — estimado (Yahoo Finance no provee RSI directo)</div>
+      </div>
+    </div>
+
+    <!-- Scanner + Semaforo -->
+    <div class="section-row">
+      <div class="panel">
+        <div class="panel-title">Scanner de Calidad</div>
+        <div class="panel-sub">Sobre medias · RS alta · baja volatilidad</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+          <span style="font-size:11px;color:var(--text3)">RS mín:</span>
+          <input type="range" min="0" max="100" value="60" id="scan-rs-min" oninput="document.getElementById('scan-rs-val').textContent=this.value; renderScanner()" style="width:80px;">
+          <span id="scan-rs-val" style="font-size:11px;font-family:var(--mono);color:var(--text)">60</span>
+          <span style="font-size:11px;color:var(--text3)">RSI máx:</span>
+          <input type="range" min="0" max="100" value="100" id="scan-rsi-max" oninput="document.getElementById('scan-rsi-val').textContent=this.value; renderScanner()" style="width:80px;">
+          <span id="scan-rsi-val" style="font-size:11px;font-family:var(--mono);color:var(--text)">100</span>
+        </div>
+        <div style="overflow:auto;max-height:320px;">
+          <table class="scanner-table">
+            <thead><tr>
+              <th>TICKER</th><th>PRECIO</th><th>VAR%</th><th>SECTOR</th>
+              <th>MCAP</th><th>RS</th><th>RSI*</th><th>VOL REL</th><th>EMA200</th><th>SMA50</th>
+            </tr></thead>
+            <tbody id="scanner-body"><tr><td colspan="10" class="empty-msg">Cargando...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Semáforo por Ticker</div>
+        <div class="panel-sub">Borde naranja = volumen inusual</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+          <span style="font-size:11px;color:var(--text3)">Ordenar:</span>
+          <select class="filter-select" id="sem-order" onchange="renderSemaforo()">
+            <option value="rs">Eze Score</option>
+            <option value="chg">Variación</option>
+          </select>
+        </div>
+        <div class="semaforo-grid" id="semaforo-grid"></div>
+      </div>
+    </div>
+
+    <!-- Tendencia RS + Volatilidad -->
+    <div class="section-row">
+      <div class="panel">
+        <div class="panel-header">
+          <div><div class="panel-title">Tendencia Eze Score</div><div class="panel-sub" style="margin-bottom:0">Top tickers por RS Score actual</div></div>
+          <div style="display:flex;align-items:center;gap:5px;">
+            <span style="font-size:11px;color:var(--text3)">RS mín:</span>
+            <input type="range" min="0" max="100" value="0" id="trend-rs-min" oninput="document.getElementById('trend-rs-val').textContent=this.value; renderRSTrend()" style="width:70px;">
+            <span id="trend-rs-val" style="font-size:11px;font-family:var(--mono);color:var(--text)">0</span>
+          </div>
+        </div>
+        <div class="chart-container" style="height:280px;"><canvas id="rs-trend-canvas"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <div><div class="panel-title">Volatilidad Relativa</div><div class="panel-sub" style="margin-bottom:0">Vol diario / Promedio 10D — naranja = inusual</div></div>
+          <div style="display:flex;align-items:center;gap:5px;">
+            <span style="font-size:11px;color:var(--text3)">RS mín:</span>
+            <input type="range" min="0" max="100" value="0" id="volrel-rs-min" oninput="document.getElementById('volrel-rs-val').textContent=this.value; renderVolRel()" style="width:60px;">
+            <span id="volrel-rs-val" style="font-size:11px;font-family:var(--mono);color:var(--text)">0</span>
+            <button class="btn btn-sm" id="volrel-sort-btn" onclick="toggleVolRelSort()">↓ Mayor</button>
+          </div>
+        </div>
+        <div class="chart-container" style="height:280px;"><canvas id="vol-rel-canvas"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Volumen inusual + RSI vs RS -->
+    <div class="section-row">
+      <div class="panel">
+        <div class="panel-header">
+          <div><div class="panel-title">Volumen Inusual Hoy</div><div class="panel-sub" style="margin-bottom:0">Desvío vs promedio 10 ruedas</div></div>
+          <div style="display:flex;align-items:center;gap:5px;">
+            <span style="font-size:11px;color:var(--text3)">RS mín:</span>
+            <input type="range" min="0" max="100" value="0" id="volinusual-rs-min" oninput="document.getElementById('volinusual-rs-val').textContent=this.value; renderVolInusual()" style="width:60px;">
+            <span id="volinusual-rs-val" style="font-size:11px;font-family:var(--mono);color:var(--text)">0</span>
+          </div>
+        </div>
+        <div class="chart-container" style="height:200px;"><canvas id="vol-inusual-canvas"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <div><div class="panel-title">RSI* vs Eze Score</div><div class="panel-sub" style="margin-bottom:0">Zona ideal: RS alto + RSI no sobrecomprado</div></div>
+          <div style="display:flex;align-items:center;gap:5px;">
+            <span style="font-size:11px;color:var(--text3)">RS mín:</span>
+            <input type="range" min="0" max="100" value="0" id="rsirs-rs-min" oninput="document.getElementById('rsirs-rs-val').textContent=this.value; renderRSIvsRS()" style="width:60px;">
+            <span id="rsirs-rs-val" style="font-size:11px;font-family:var(--mono);color:var(--text)">0</span>
+          </div>
+        </div>
+        <div class="chart-container" style="height:280px;"><canvas id="rsi-rs-canvas"></canvas></div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>RS&gt;60 + RSI&lt;70 (ideal)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--orange)"></div>RSI sobrecomprado</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#556070"></div>Resto</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top performers -->
+    <div class="panel" style="margin-bottom:14px;">
+      <div class="panel-header">
+        <div><div class="panel-title">Top Performers — Variación desde mínimos 52S</div><div class="panel-sub" style="margin-bottom:0">Tickers con mayor recuperación desde el piso</div></div>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <span style="font-size:11px;color:var(--text3)">RS mín:</span>
+          <input type="range" min="0" max="100" value="0" id="topbar-rs-min" oninput="document.getElementById('topbar-rs-val').textContent=this.value; renderTopBar()" style="width:60px;">
+          <span id="topbar-rs-val" style="font-size:11px;font-family:var(--mono);color:var(--text)">0</span>
+        </div>
+      </div>
+      <div class="chart-container" style="height:200px;"><canvas id="top-bar-canvas"></canvas></div>
+    </div>
+  </div><!-- end dash-content -->
+</div>
+
+<!-- PORTFOLIO PAGE -->
+<div id="page-portfolio" class="page">
+  <button class="back-btn" onclick="showPage('home')">← Inicio</button>
+
+  <div class="portfolio-stats">
+    <div class="port-stat"><div class="port-label">Valor Total</div><div class="port-value blue" id="port-total">$0.00</div><div class="port-sub">en USD</div></div>
+    <div class="port-stat"><div class="port-label">P&L Total</div><div class="port-value" id="port-pnl">$0.00</div><div class="port-sub">ganancia / pérdida USD</div></div>
+    <div class="port-stat"><div class="port-label">Rendimiento</div><div class="port-value" id="port-ret">0.00%</div><div class="port-sub">retorno total</div></div>
+    <div class="port-stat"><div class="port-label">Posiciones</div><div class="port-value" id="port-pos">0</div><div class="port-sub">tickers distintos</div></div>
+    <div class="port-stat"><div class="port-label">Mejor</div><div class="port-value green" id="port-best">—</div><div class="port-sub">mayor rendimiento</div></div>
+    <div class="port-stat"><div class="port-label">Peor</div><div class="port-value red" id="port-worst">—</div><div class="port-sub">menor rendimiento</div></div>
+  </div>
+
+  <div class="portfolio-grid">
+    <div class="panel">
+      <div class="panel-title">Composición de Cartera</div>
+      <div class="panel-sub">% del valor total por ticker</div>
+      <div style="position:relative;min-height:280px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;">
+        <canvas id="donut-canvas" width="260" height="260"></canvas>
+        <div id="donut-legend" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;"></div>
+        <div id="donut-empty" class="empty-msg" style="display:none;">Sin posiciones cargadas</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Evolución de la Cartera</div>
+      <div class="panel-sub">Snapshot diario del valor total</div>
+      <div style="position:relative;min-height:260px;display:flex;align-items:center;justify-content:center;">
+        <div class="chart-container" style="width:100%;height:260px;"><canvas id="evolution-canvas"></canvas></div>
+        <div id="evolution-empty" class="empty-msg" style="position:absolute;top:50%;transform:translateY(-50%)">Visitá la cartera cada día para construir el historial</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Posiciones -->
+  <div class="positions-panel">
+    <div class="pos-header">
+      <div>
+        <div style="font-size:14px;font-weight:700;">Mis Posiciones</div>
+        <div style="font-size:11px;color:var(--text3);">CEDEARs · ETFs · Acciones Argentinas</div>
+      </div>
+      <button class="btn btn-primary" onclick="openAddModal()">+ Agregar Posición</button>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="pos-table">
+        <thead><tr>
+          <th>TICKER</th><th>TIPO</th><th>P.PROM USD</th><th>PRECIO ACTUAL</th>
+          <th>VAR %</th><th>CANTIDAD</th><th>VALOR USD</th><th>P&L USD</th><th>RATIO</th><th></th>
+        </tr></thead>
+        <tbody id="pos-table-body">
+          <tr><td colspan="10" class="empty-msg">Sin posiciones. Hacé clic en '+ Agregar Posición'</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- FCIs -->
+  <div class="fci-panel">
+    <div class="pos-header">
+      <div>
+        <div style="font-size:14px;font-weight:700;">Fondos Comunes de Inversión (FCI)</div>
+        <div style="font-size:11px;color:var(--text3);">Actualizá el VCN manualmente desde IOL · P&L en ARS</div>
+      </div>
+      <button class="btn btn-primary" onclick="openFCIModal()">+ Agregar FCI</button>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="fci-table">
+        <thead><tr>
+          <th>NOMBRE</th><th>CUOTAS</th><th>VCN COMPRA (ARS)</th>
+          <th>VCN ACTUAL (ARS)</th><th>VALOR ACTUAL</th><th>P&L ARS</th><th>P&L %</th><th></th>
+        </tr></thead>
+        <tbody id="fci-table-body">
+          <tr><td colspan="8" class="empty-msg">Sin FCIs cargados</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL AGREGAR POSICIÓN -->
+<div class="modal-overlay hidden" id="add-modal">
+  <div class="modal">
+    <div class="modal-title">Agregar Posición</div>
+    <div class="form-group">
+      <label class="form-label">Tipo de instrumento</label>
+      <div class="tipo-grid">
+        <div class="tipo-btn active" id="tipo-cedear" onclick="setTipo('cedear')">
+          <div class="tipo-btn-name">🇺🇸 CEDEAR</div>
+          <div class="tipo-btn-sub">Acción USA en ARS</div>
+        </div>
+        <div class="tipo-btn" id="tipo-etf" onclick="setTipo('etf')">
+          <div class="tipo-btn-name">📊 ETF CEDEAR</div>
+          <div class="tipo-btn-sub">SPY, QQQ, etc.</div>
+        </div>
+        <div class="tipo-btn" id="tipo-arg" onclick="setTipo('arg')">
+          <div class="tipo-btn-name">🇦🇷 Acción ARG</div>
+          <div class="tipo-btn-sub">GGAL, YPF, etc.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ticker search -->
+    <div class="form-group">
+      <label class="form-label" id="modal-ticker-label">Buscar ticker (CEDEAR)</label>
+      <div class="ticker-search-wrap">
+        <input class="ticker-search-input" id="modal-ticker-input" placeholder="Escribí para buscar..." autocomplete="off"
+          oninput="onTickerInput()" onkeydown="onTickerKeydown(event)" onfocus="openDropdown()" onblur="setTimeout(closeDropdown,200)">
+        <div class="ticker-dropdown" id="ticker-dropdown"></div>
+      </div>
+      <div class="ticker-validate-row" id="ticker-validate-row"></div>
+    </div>
+
+    <div class="form-group">
+      <div class="form-row">
+        <div>
+          <label class="form-label">Fecha de Compra</label>
+          <input class="form-input" id="m-date" type="date">
+        </div>
+        <div>
+          <label class="form-label">Cantidad</label>
+          <input class="form-input" id="m-qty" type="number" step="any" placeholder="0">
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <div class="form-row">
+        <div>
+          <label class="form-label">Precio de Compra (ARS por unidad)</label>
+          <input class="form-input" id="m-price" type="number" step="0.01" placeholder="0.00">
+        </div>
+        <div>
+          <label class="form-label">TC Dólar al comprar (ARS/USD)</label>
+          <input class="form-input" id="m-tc" type="number" step="1" placeholder="Ej: 1450" oninput="updateTCHint()">
+        </div>
+      </div>
+      <div class="form-hint" id="tc-hint">Usá el dólar CCL o MEP del día de compra para calcular tu costo real en USD.</div>
+    </div>
+
+    <div class="form-group" id="ratio-group">
+      <label class="form-label">Ratio de conversión CEDEAR (opcional)</label>
+      <input class="form-input" id="m-ratio" type="number" step="0.0001" placeholder="1.0000 (por defecto)">
+      <div class="form-hint warn">⚠️ Algunos CEDEARs no son 1:1 con la acción subyacente. Ej: GOOGL puede tener ratio 0.1 (1 CEDEAR = 0.1 acción). Verificá en IOL o ByMA.</div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('add-modal')">Cancelar</button>
+      <button class="btn btn-primary" onclick="savePosition()">Guardar Posición</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL FCI -->
+<div class="modal-overlay hidden" id="fci-modal">
+  <div class="modal">
+    <div class="modal-title">Agregar FCI</div>
+    <div class="form-group">
+      <label class="form-label">Nombre del FCI</label>
+      <input class="form-input" id="fci-name" placeholder="Ej: IOLCAMA, Balanz Ahorro, etc.">
+      <div class="form-hint">Para IOLCAMA y similares: buscá el VCN en IOL → Fondos → Ver detalle del fondo.</div>
+    </div>
+    <div class="form-group">
+      <div class="form-row">
+        <div>
+          <label class="form-label">Cuotas Partes</label>
+          <input class="form-input" id="fci-cuotas" type="number" step="any" placeholder="0.000000">
+        </div>
+        <div>
+          <label class="form-label">Fecha Suscripción</label>
+          <input class="form-input" id="fci-date" type="date">
+        </div>
+      </div>
+    </div>
+    <div class="form-group">
+      <div class="form-row">
+        <div>
+          <label class="form-label">VCN al suscribir (ARS)</label>
+          <input class="form-input" id="fci-vcn-compra" type="number" step="0.0001" placeholder="0.0000">
+        </div>
+        <div>
+          <label class="form-label">VCN Actual (ARS)</label>
+          <input class="form-input" id="fci-vcn-actual" type="number" step="0.0001" placeholder="0.0000">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('fci-modal')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveFCI()">Guardar FCI</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL UPDATE VCN -->
+<div class="modal-overlay hidden" id="vcn-modal">
+  <div class="modal" style="width:360px;">
+    <div class="modal-title">Actualizar VCN</div>
+    <input type="hidden" id="vcn-fci-id">
+    <div class="form-group">
+      <div style="font-family:var(--mono);color:var(--green);font-size:15px;margin-bottom:4px;" id="vcn-fci-name"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Nuevo VCN Actual (ARS)</label>
+      <input class="form-input" id="vcn-new-value" type="number" step="0.0001">
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('vcn-modal')">Cancelar</button>
+      <button class="btn btn-primary" onclick="updateVCN()">Actualizar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===================================================
+// UNIVERSE — CEDEARs disponibles en Argentina + ETFs
+// ===================================================
+const UNIVERSE = [
+  // ---- TECHNOLOGY ----
+  {sym:'AAPL',name:'Apple',sector:'Technology',mcap:'mega'},
+  {sym:'MSFT',name:'Microsoft',sector:'Technology',mcap:'mega'},
+  {sym:'GOOGL',name:'Alphabet',sector:'Technology',mcap:'mega'},
+  {sym:'AMZN',name:'Amazon',sector:'Consumer Cyclical',mcap:'mega'},
+  {sym:'NVDA',name:'NVIDIA',sector:'Technology',mcap:'mega'},
+  {sym:'META',name:'Meta Platforms',sector:'Technology',mcap:'mega'},
+  {sym:'TSLA',name:'Tesla',sector:'Consumer Cyclical',mcap:'mega'},
+  {sym:'AVGO',name:'Broadcom',sector:'Technology',mcap:'mega'},
+  {sym:'ORCL',name:'Oracle',sector:'Technology',mcap:'mega'},
+  {sym:'AMD',name:'AMD',sector:'Technology',mcap:'mega'},
+  {sym:'INTC',name:'Intel',sector:'Technology',mcap:'mega'},
+  {sym:'CSCO',name:'Cisco',sector:'Technology',mcap:'mega'},
+  {sym:'IBM',name:'IBM',sector:'Technology',mcap:'mega'},
+  {sym:'QCOM',name:'Qualcomm',sector:'Technology',mcap:'mega'},
+  {sym:'AMAT',name:'Applied Materials',sector:'Technology',mcap:'mega'},
+  {sym:'MU',name:'Micron',sector:'Technology',mcap:'mega'},
+  {sym:'MRVL',name:'Marvell',sector:'Technology',mcap:'large'},
+  {sym:'PLTR',name:'Palantir',sector:'Technology',mcap:'large'},
+  {sym:'NFLX',name:'Netflix',sector:'Communications',mcap:'mega'},
+  {sym:'VZ',name:'Verizon',sector:'Communications',mcap:'mega'},
+  {sym:'T',name:'AT&T',sector:'Communications',mcap:'mega'},
+  {sym:'DIS',name:'Disney',sector:'Communications',mcap:'mega'},
+  {sym:'SPOT',name:'Spotify',sector:'Communications',mcap:'large'},
+  // ---- HEALTHCARE ----
+  {sym:'JNJ',name:'Johnson & Johnson',sector:'Healthcare',mcap:'mega'},
+  {sym:'MRK',name:'Merck',sector:'Healthcare',mcap:'mega'},
+  {sym:'PFE',name:'Pfizer',sector:'Healthcare',mcap:'mega'},
+  {sym:'LLY',name:'Eli Lilly',sector:'Healthcare',mcap:'mega'},
+  {sym:'ABBV',name:'AbbVie',sector:'Healthcare',mcap:'mega'},
+  {sym:'NVS',name:'Novartis',sector:'Healthcare',mcap:'mega'},
+  {sym:'AZN',name:'AstraZeneca',sector:'Healthcare',mcap:'mega'},
+  {sym:'BIIB',name:'Biogen',sector:'Healthcare',mcap:'large'},
+  {sym:'AMGN',name:'Amgen',sector:'Healthcare',mcap:'mega'},
+  // ---- ENERGY ----
+  {sym:'XOM',name:'Exxon Mobil',sector:'Energy',mcap:'mega'},
+  {sym:'CVX',name:'Chevron',sector:'Energy',mcap:'mega'},
+  {sym:'OXY',name:'Occidental',sector:'Energy',mcap:'large'},
+  {sym:'HAL',name:'Halliburton',sector:'Energy',mcap:'large'},
+  {sym:'SLB',name:'Schlumberger',sector:'Energy',mcap:'mega'},
+  {sym:'COP',name:'ConocoPhillips',sector:'Energy',mcap:'mega'},
+  {sym:'BP',name:'BP',sector:'Energy',mcap:'mega'},
+  {sym:'SHEL',name:'Shell',sector:'Energy',mcap:'mega'},
+  // ---- FINANCIAL ----
+  {sym:'JPM',name:'JPMorgan',sector:'Financial',mcap:'mega'},
+  {sym:'BAC',name:'Bank of America',sector:'Financial',mcap:'mega'},
+  {sym:'GS',name:'Goldman Sachs',sector:'Financial',mcap:'mega'},
+  {sym:'MS',name:'Morgan Stanley',sector:'Financial',mcap:'mega'},
+  {sym:'V',name:'Visa',sector:'Financial',mcap:'mega'},
+  {sym:'MA',name:'Mastercard',sector:'Financial',mcap:'mega'},
+  {sym:'BRK-B',name:'Berkshire B',sector:'Financial',mcap:'mega'},
+  {sym:'C',name:'Citigroup',sector:'Financial',mcap:'mega'},
+  {sym:'WFC',name:'Wells Fargo',sector:'Financial',mcap:'mega'},
+  {sym:'AXP',name:'American Express',sector:'Financial',mcap:'mega'},
+  {sym:'COIN',name:'Coinbase',sector:'Financial',mcap:'large'},
+  {sym:'PYPL',name:'PayPal',sector:'Financial',mcap:'large'},
+  // ---- CONSUMER ----
+  {sym:'WMT',name:'Walmart',sector:'Consumer Cyclical',mcap:'mega'},
+  {sym:'KO',name:'Coca-Cola',sector:'Consumer Cyclical',mcap:'mega'},
+  {sym:'PEP',name:'PepsiCo',sector:'Consumer Cyclical',mcap:'mega'},
+  {sym:'MCD',name:"McDonald's",sector:'Consumer Cyclical',mcap:'mega'},
+  {sym:'NKE',name:'Nike',sector:'Consumer Cyclical',mcap:'mega'},
+  {sym:'TJX',name:'TJX Companies',sector:'Consumer Cyclical',mcap:'mega'},
+  {sym:'ROST',name:'Ross Stores',sector:'Consumer Cyclical',mcap:'large'},
+  {sym:'MO',name:'Altria',sector:'Consumer Cyclical',mcap:'large'},
+  {sym:'PM',name:'Philip Morris',sector:'Consumer Cyclical',mcap:'mega'},
+  {sym:'SBUX',name:'Starbucks',sector:'Consumer Cyclical',mcap:'mega'},
+  {sym:'HD',name:'Home Depot',sector:'Consumer Cyclical',mcap:'mega'},
+  // ---- INDUSTRIALS ----
+  {sym:'RTX',name:'Raytheon',sector:'Industrials',mcap:'mega'},
+  {sym:'CAT',name:'Caterpillar',sector:'Industrials',mcap:'mega'},
+  {sym:'BA',name:'Boeing',sector:'Industrials',mcap:'mega'},
+  {sym:'GE',name:'GE Aerospace',sector:'Industrials',mcap:'mega'},
+  {sym:'DAL',name:'Delta Airlines',sector:'Industrials',mcap:'large'},
+  {sym:'UAL',name:'United Airlines',sector:'Industrials',mcap:'large'},
+  {sym:'LMT',name:'Lockheed Martin',sector:'Industrials',mcap:'mega'},
+  // ---- MATERIALS ----
+  {sym:'NEM',name:'Newmont (Oro)',sector:'Materials',mcap:'large'},
+  {sym:'FCX',name:'Freeport-McMoRan',sector:'Materials',mcap:'large'},
+  {sym:'AA',name:'Alcoa',sector:'Materials',mcap:'mid'},
+  {sym:'CLF',name:'Cleveland-Cliffs',sector:'Materials',mcap:'mid'},
+  // ---- ETFs CEDEAR ----
+  {sym:'SPY',name:'S&P 500 ETF',sector:'ETF',mcap:'mega',tipo:'etf'},
+  {sym:'QQQ',name:'Nasdaq 100 ETF',sector:'ETF',mcap:'mega',tipo:'etf'},
+  {sym:'IVV',name:'iShares S&P 500',sector:'ETF',mcap:'mega',tipo:'etf'},
+  {sym:'DIA',name:'Dow Jones ETF',sector:'ETF',mcap:'large',tipo:'etf'},
+  {sym:'XLE',name:'Energy ETF',sector:'ETF',mcap:'large',tipo:'etf'},
+  {sym:'EWZ',name:'Brazil ETF',sector:'ETF',mcap:'large',tipo:'etf'},
+  {sym:'FXI',name:'China ETF',sector:'ETF',mcap:'large',tipo:'etf'},
+  {sym:'GLD',name:'Gold ETF',sector:'ETF',mcap:'mega',tipo:'etf'},
+  {sym:'SLV',name:'Silver ETF',sector:'ETF',mcap:'large',tipo:'etf'},
+  {sym:'ARGT',name:'Argentina ETF',sector:'ETF',mcap:'mid',tipo:'etf'},
+  // ---- ARG / ADRs ----
+  {sym:'YPF',name:'YPF',sector:'Energy',mcap:'large',tipo:'arg'},
+  {sym:'GGAL',name:'Grupo Galicia',sector:'Financial',mcap:'large',tipo:'arg'},
+  {sym:'PAM',name:'Pampa Energía',sector:'Energy',mcap:'large',tipo:'arg'},
+  {sym:'CEPU',name:'Central Puerto',sector:'Energy',mcap:'mid',tipo:'arg'},
+  {sym:'BMA',name:'Banco Macro',sector:'Financial',mcap:'large',tipo:'arg'},
+  {sym:'SUPV',name:'Supervielle',sector:'Financial',mcap:'mid',tipo:'arg'},
+  {sym:'LOMA',name:'Loma Negra',sector:'Materials',mcap:'mid',tipo:'arg'},
+  {sym:'IRS',name:'IRSA',sector:'Real Estate',mcap:'mid',tipo:'arg'},
+  {sym:'MELI',name:'MercadoLibre',sector:'Consumer Cyclical',mcap:'mega',tipo:'arg'},
+  {sym:'GLOB',name:'Globant',sector:'Technology',mcap:'large',tipo:'arg'},
+  {sym:'DESP',name:'Despegar',sector:'Consumer Cyclical',mcap:'mid',tipo:'arg'},
+  {sym:'TX',name:'Ternium',sector:'Materials',mcap:'large',tipo:'arg'},
+  {sym:'CRES',name:'Cresud',sector:'Real Estate',mcap:'mid',tipo:'arg'},
+  {sym:'TS',name:'Tenaris',sector:'Energy',mcap:'large',tipo:'arg'},
+];
+
+// ===================================================
+// COMPREHENSIVE TICKER LIST (para portfolio search)
+// Incluye todos los anteriores + más tickers populares
+// ===================================================
+const ALL_TICKERS = [
+  ...UNIVERSE,
+  {sym:'SHOP',name:'Shopify',sector:'Technology',mcap:'large'},
+  {sym:'SNOW',name:'Snowflake',sector:'Technology',mcap:'large'},
+  {sym:'CRM',name:'Salesforce',sector:'Technology',mcap:'mega'},
+  {sym:'UBER',name:'Uber',sector:'Consumer Cyclical',mcap:'mega'},
+  {sym:'LYFT',name:'Lyft',sector:'Consumer Cyclical',mcap:'mid'},
+  {sym:'ABNB',name:'Airbnb',sector:'Consumer Cyclical',mcap:'mega'},
+  {sym:'DASH',name:'DoorDash',sector:'Consumer Cyclical',mcap:'large'},
+  {sym:'DKNG',name:'DraftKings',sector:'Consumer Cyclical',mcap:'large'},
+  {sym:'RBLX',name:'Roblox',sector:'Technology',mcap:'large'},
+  {sym:'RIVN',name:'Rivian',sector:'Consumer Cyclical',mcap:'large'},
+  {sym:'LCID',name:'Lucid Motors',sector:'Consumer Cyclical',mcap:'mid'},
+  {sym:'NIO',name:'NIO',sector:'Consumer Cyclical',mcap:'large'},
+  {sym:'BABA',name:'Alibaba',sector:'Consumer Cyclical',mcap:'mega'},
+  {sym:'JD',name:'JD.com',sector:'Consumer Cyclical',mcap:'large'},
+  {sym:'BIDU',name:'Baidu',sector:'Technology',mcap:'large'},
+  {sym:'PDD',name:'PDD Holdings',sector:'Consumer Cyclical',mcap:'mega'},
+  {sym:'TSM',name:'TSMC',sector:'Technology',mcap:'mega'},
+  {sym:'ASML',name:'ASML',sector:'Technology',mcap:'mega'},
+  {sym:'ARM',name:'ARM Holdings',sector:'Technology',mcap:'large'},
+  {sym:'SMCI',name:'Super Micro Computer',sector:'Technology',mcap:'large'},
+  {sym:'DELL',name:'Dell',sector:'Technology',mcap:'mega'},
+  {sym:'HPQ',name:'HP Inc',sector:'Technology',mcap:'large'},
+  {sym:'LRCX',name:'Lam Research',sector:'Technology',mcap:'mega'},
+  {sym:'KLAC',name:'KLA Corporation',sector:'Technology',mcap:'mega'},
+  {sym:'MELI',name:'MercadoLibre',sector:'Consumer Cyclical',mcap:'mega'},
+  {sym:'SQ',name:'Block (Square)',sector:'Financial',mcap:'large'},
+  {sym:'HOOD',name:'Robinhood',sector:'Financial',mcap:'mid'},
+  {sym:'GLD',name:'SPDR Gold',sector:'ETF',mcap:'mega',tipo:'etf'},
+  {sym:'IBIT',name:'iShares Bitcoin ETF',sector:'ETF',mcap:'large',tipo:'etf'},
+  {sym:'ARKK',name:'ARK Innovation ETF',sector:'ETF',mcap:'large',tipo:'etf'},
+  {sym:'VTI',name:'Vanguard Total Market',sector:'ETF',mcap:'mega',tipo:'etf'},
+  {sym:'SOXX',name:'iShares Semiconductor ETF',sector:'ETF',mcap:'large',tipo:'etf'},
+  {sym:'XLK',name:'Technology Select ETF',sector:'ETF',mcap:'large',tipo:'etf'},
+  {sym:'XLF',name:'Financial Select ETF',sector:'ETF',mcap:'large',tipo:'etf'},
+  {sym:'XLV',name:'Healthcare Select ETF',sector:'ETF',mcap:'large',tipo:'etf'},
+  {sym:'TLT',name:'iShares 20Y Treasury',sector:'ETF',mcap:'large',tipo:'etf'},
+];
+// Deduplicate by sym
+const TICKER_MAP = {};
+ALL_TICKERS.forEach(t => { TICKER_MAP[t.sym] = t; });
+const TICKER_LIST = Object.values(TICKER_MAP);
+
+// ===================================================
+// STATE
+// ===================================================
+let marketData = {};
+let filteredData = [];
+let charts = {};
+let positions = JSON.parse(localStorage.getItem('eze_positions_v3') || '[]');
+let fcis = JSON.parse(localStorage.getItem('eze_fcis_v3') || '[]');
+let portfolioHistory = JSON.parse(localStorage.getItem('eze_history_v3') || '[]');
+let donutChart = null, evoChart = null;
+let rsMapFilter = null;
+let volRelSortDesc = true;
+let currentTipo = 'cedear';
+let selectedTicker = null;
+let tickerFocusIndex = -1;
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+// ===================================================
+// CORS PROXIES — probamos en orden
+// ===================================================
+const PROXIES = [
+  url => `https://corsproxy.io/?url=${encodeURIComponent(url)}`,
+  url => `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,
+  url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
+];
+
+async function corsGet(url, timeoutMs = 9000) {
+  for (const proxy of PROXIES) {
+    try {
+      const resp = await fetch(proxy(url), { signal: AbortSignal.timeout(timeoutMs) });
+      if (!resp.ok) continue;
+      const json = await resp.json();
+      // allorigins wraps in {contents: "..."}
+      if (json.contents !== undefined) return JSON.parse(json.contents);
+      return json;
+    } catch (e) { continue; }
+  }
+  throw new Error('All proxies failed for: ' + url);
+}
+
+// ===================================================
+// YAHOO FINANCE — QUOTES (batch)
+// ===================================================
+const YF_FIELDS = [
+  'regularMarketPrice','regularMarketChangePercent','regularMarketChange',
+  'regularMarketVolume','averageDailyVolume10Day','averageDailyVolume3Month',
+  'fiftyTwoWeekHigh','fiftyTwoWeekLow',
+  'fiftyDayAverage','twoHundredDayAverage',
+  'shortName','longName'
+].join(',');
+
+async function fetchQuotes(syms) {
+  const url = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${syms.join(',')}&fields=${YF_FIELDS}&lang=en-US&region=US`;
+  const json = await corsGet(url);
+  return json?.quoteResponse?.result || [];
+}
+
+// ===================================================
+// CALCULATE RSI FROM CLOSES (Wilder method)
+// ===================================================
+function calcRSI(closes, period = 14) {
+  if (closes.length < period + 1) return 50;
+  let gains = 0, losses = 0;
+  for (let i = 1; i <= period; i++) {
+    const diff = closes[i] - closes[i - 1];
+    if (diff >= 0) gains += diff; else losses -= diff;
+  }
+  let avgGain = gains / period;
+  let avgLoss = losses / period;
+  for (let i = period + 1; i < closes.length; i++) {
+    const diff = closes[i] - closes[i - 1];
+    if (diff >= 0) {
+      avgGain = (avgGain * (period - 1) + diff) / period;
+      avgLoss = (avgLoss * (period - 1)) / period;
+    } else {
+      avgGain = (avgGain * (period - 1)) / period;
+      avgLoss = (avgLoss * (period - 1) - diff) / period;
+    }
+  }
+  if (avgLoss === 0) return 100;
+  const rs = avgGain / avgLoss;
+  return Math.round(100 - 100 / (1 + rs));
+}
+
+// ===================================================
+// LOAD REAL DATA
+// ===================================================
+function setLoadUI(progress, status, detail) {
+  document.getElementById('load-bar-fill').style.width = progress + '%';
+  document.getElementById('load-status').textContent = status;
+  document.getElementById('load-detail').textContent = detail;
+}
+
+async function loadAllData(manual = false) {
+  document.getElementById('loading-overlay').classList.remove('hidden');
+  document.getElementById('dash-error').style.display = 'none';
+  document.getElementById('dash-content').style.display = 'none';
+  document.getElementById('status-badge').className = 'status-badge loading';
+  document.getElementById('status-badge').textContent = 'CARGANDO';
+  document.getElementById('last-update').textContent = '—';
+
+  try {
+    setLoadUI(10, 'Conectando con Yahoo Finance...', 'Probando proxies CORS...');
+
+    // Batch: UNIVERSE split in groups of 50
+    const allSyms = UNIVERSE.map(t => t.sym);
+    const batches = [];
+    for (let i = 0; i < allSyms.length; i += 45) batches.push(allSyms.slice(i, i + 45));
+
+    let allResults = [];
+    for (let b = 0; b < batches.length; b++) {
+      setLoadUI(10 + (b / batches.length) * 50,
+        `Descargando datos batch ${b + 1}/${batches.length}...`,
+        `${batches[b].join(', ')}`);
+      const results = await fetchQuotes(batches[b]);
+      allResults = allResults.concat(results);
+      await new Promise(r => setTimeout(r, 200)); // small delay between batches
+    }
+
+    if (allResults.length === 0) throw new Error('No results returned from Yahoo Finance');
+
+    setLoadUI(65, 'Procesando datos de mercado...', `${allResults.length} tickers recibidos`);
+
+    // Process quotes
+    allResults.forEach(q => {
+      const sym = q.symbol;
+      const price = q.regularMarketPrice || 0;
+      const chgPct = q.regularMarketChangePercent || 0;
+      const chg = q.regularMarketChange || 0;
+      const high52 = q.fiftyTwoWeekHigh || price * 1.3;
+      const low52 = q.fiftyTwoWeekLow || price * 0.7;
+      const sma50 = q.fiftyDayAverage || price;
+      const sma200 = q.twoHundredDayAverage || price;
+      const vol = q.regularMarketVolume || 0;
+      const avgVol10 = q.averageDailyVolume10Day || 1;
+      const avgVol3M = q.averageDailyVolume3Month || 1;
+      const avgVol = avgVol10 > 0 ? avgVol10 : avgVol3M;
+      const volRel = avgVol > 0 ? Math.round((vol / avgVol) * 100) / 100 : 1;
+      const range52 = high52 - low52;
+      // RS: posición relativa en rango 52S (0-100)
+      const rs = range52 > 0 ? Math.round(((price - low52) / range52) * 100) : 50;
+      // RSI estimado (no disponible en Yahoo quotes, se calcula con historial si se fetchea)
+      const posInRange = range52 > 0 ? (price - low52) / range52 : 0.5;
+      const momentumAdj = chgPct > 0 ? Math.min(chgPct * 1.5, 8) : Math.max(chgPct * 1.5, -8);
+      const rsiEst = Math.round(25 + posInRange * 55 + momentumAdj);
+      const rsi = Math.min(90, Math.max(15, rsiEst));
+
+      marketData[sym] = {
+        price, chg, chgPct, rsi, volRel, high52, low52,
+        sma50, ema200: sma200,  // Yahoo provides SMA200, labeled as ema200 for compatibility
+        aboveEMA200: price > sma200,
+        aboveSMA50: price > sma50,
+        volInusual: volRel > 1.5,
+        pct25minLow: low52 > 0 ? ((price - low52) / low52) * 100 : 0,
+        isReal: true
+      };
+    });
+
+    // Fill any missing tickers (rare, but possible if Yahoo doesn't cover a symbol)
+    UNIVERSE.forEach(t => {
+      if (!marketData[t.sym] || !marketData[t.sym].price) {
+        // Mark as unavailable but don't invent data
+        marketData[t.sym] = { price: null, unavailable: true };
+      }
+    });
+
+    setLoadUI(80, 'Calculando RS Score percentil...', 'Rankeando por fuerza relativa');
+
+    // RSScore = percentile rank of rs across all tickers with real data
+    const rsVals = UNIVERSE
+      .map(t => marketData[t.sym]?.rs)
+      .filter(v => v != null)
+      .sort((a, b) => a - b);
+    UNIVERSE.forEach(t => {
+      const d = marketData[t.sym];
+      if (!d || d.unavailable) return;
+      const rank = rsVals.filter(v => v <= d.rs).length;
+      d.rsScore = Math.round((rank / rsVals.length) * 100);
+    });
+
+    setLoadUI(95, 'Construyendo dashboard...', '');
+
+    // Update UI
+    const now = new Date();
+    document.getElementById('last-update').textContent =
+      `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}`;
+    document.getElementById('status-badge').className = 'status-badge real';
+    document.getElementById('status-badge').textContent = '● TIEMPO REAL';
+
+    buildTickerTape();
+    buildFloatingTickers();
+    applyFilters();
+    refreshPortfolio();
+
+    setLoadUI(100, 'Listo', '');
+    setTimeout(() => document.getElementById('loading-overlay').classList.add('hidden'), 400);
+    document.getElementById('dash-content').style.display = 'block';
+
+  } catch (err) {
+    console.error('Data load failed:', err);
+    document.getElementById('loading-overlay').classList.add('hidden');
+    document.getElementById('status-badge').className = 'status-badge error';
+    document.getElementById('status-badge').textContent = '✗ SIN DATOS';
+    document.getElementById('dash-error').style.display = 'block';
+    document.getElementById('dash-content').style.display = 'none';
+    // Show page-dashboard so the error panel is visible
+    if (document.getElementById('page-dashboard').style.display !== 'none') {
+      document.getElementById('page-dashboard').style.display = 'block';
+    }
+  }
+}
+
+// ===================================================
+// NAVIGATION
+// ===================================================
+function showPage(name) {
+  ['home','dashboard','portfolio'].forEach(p => {
+    const el = document.getElementById('page-' + p);
+    if (el) el.style.display = 'none';
+  });
+  const pg = document.getElementById('page-' + name);
+  if (pg) pg.style.display = (name === 'home') ? 'flex' : 'block';
+  window.scrollTo(0, 0);
+  ['dashboard','portfolio'].forEach(t => {
+    document.getElementById('tab-'+t)?.classList.toggle('active', t === name);
+  });
+  if (name === 'portfolio') refreshPortfolio();
+  if (name === 'dashboard' && Object.keys(marketData).length > 0) setTimeout(applyFilters, 100);
+}
+
+// ===================================================
+// TICKER TAPE
+// ===================================================
+function buildTickerTape() {
+  const syms = ['SPY','QQQ','AAPL','MSFT','NVDA','TSLA','AMZN','META','GOOGL','MELI','YPF','GGAL'];
+  let html = '';
+  for (let i = 0; i < 2; i++) {
+    syms.forEach(sym => {
+      const d = marketData[sym]; if (!d || !d.price) return;
+      const cls = d.chgPct >= 0 ? 'pos' : 'neg';
+      html += `<div class="ticker-item">
+        <span class="sym">${sym}</span>
+        <span class="price">$${d.price.toFixed(2)}</span>
+        <span class="chg ${cls}">${d.chgPct >= 0 ? '+' : ''}${d.chgPct.toFixed(2)}%</span>
+      </div>`;
+    });
+  }
+  document.getElementById('ticker-tape-inner').innerHTML = html;
+}
+
+function buildFloatingTickers() {
+  const el = document.getElementById('floating-tickers'); if (!el) return;
+  el.innerHTML = UNIVERSE.slice(0, 28).map((t, i) => {
+    const d = marketData[t.sym]; if (!d || !d.price) return '';
+    const cls = d.chgPct >= 0 ? 'pos' : 'neg';
+    return `<div class="float-tick ${cls}" style="left:${(5+(i*3.4)%90)+'%'};top:${(5+(i*7)%85)+'%'};animation-delay:${(i*.4)%6}s">
+      ${t.sym} ${d.chgPct>=0?'+':''}${d.chgPct.toFixed(2)}%
+    </div>`;
+  }).join('');
+}
+
+// ===================================================
+// FILTERS
+// ===================================================
+function applyFilters() {
+  if (document.getElementById('page-dashboard').style.display === 'none') return;
+  const tipo = document.getElementById('filter-tipo')?.value || 'todos';
+  const mcap = document.getElementById('filter-mcap')?.value || 'todos';
+  const sector = document.getElementById('filter-sector')?.value || 'todos';
+  const vol = document.getElementById('filter-vol')?.value || 'todos';
+  const rsMin = parseInt(document.getElementById('filter-rs-min')?.value || 0);
+
+  filteredData = UNIVERSE.filter(t => {
+    const d = marketData[t.sym];
+    if (!d || !d.price || d.unavailable) return false;
+    if (tipo === 'etf' && t.tipo !== 'etf') return false;
+    if (tipo === 'cedear' && (t.tipo === 'etf' || t.tipo === 'arg')) return false;
+    if (mcap !== 'todos' && t.mcap !== mcap) return false;
+    if (sector !== 'todos' && t.sector !== sector) return false;
+    if (vol === 'si' && !d.volInusual) return false;
+    if (rsMin > 0 && (d.rsScore || 0) < rsMin) return false;
+    return true;
+  });
+
+  updateStats();
+  renderEzeScore();
+  renderScanner();
+  renderSemaforo();
+  renderRSMap();
+  renderRSTrend();
+  renderVolRel();
+  renderVolInusual();
+  renderRSIvsRS();
+  renderTopBar();
+}
+
+function updateStats() {
+  document.getElementById('s-activos').textContent = filteredData.length;
+  document.getElementById('s-ema200').textContent = filteredData.filter(t => marketData[t.sym]?.aboveEMA200).length;
+  document.getElementById('s-rs70').textContent = filteredData.filter(t => (marketData[t.sym]?.rsScore||0) >= 70).length;
+  document.getElementById('s-sma50').textContent = filteredData.filter(t => marketData[t.sym]?.aboveSMA50).length;
+  document.getElementById('s-volinusual').textContent = filteredData.filter(t => marketData[t.sym]?.volInusual).length;
+  document.getElementById('s-calidad').textContent = filteredData.filter(t => {
+    const d = marketData[t.sym];
+    return d && d.rsScore >= 60 && d.volRel < 1.0 && d.aboveEMA200 && d.aboveSMA50;
+  }).length;
+}
+
+// ===================================================
+// RS MAP FILTER
+// ===================================================
+function setRSFilter(filter) {
+  rsMapFilter = rsMapFilter === filter ? null : filter;
+  ['ema200','rs70','sma50','calidad'].forEach(f => {
+    document.getElementById('stat-'+f)?.classList.toggle('rs-active', f === rsMapFilter);
+  });
+  const labels = {ema200:'Sobre EMA/SMA200',rs70:'Eze Score >70',sma50:'Sobre SMA50',calidad:'Candidatos Calidad'};
+  const hint = document.getElementById('rs-hint');
+  if (rsMapFilter) {
+    hint.innerHTML = `▣ Filtrando mapa: <span>${labels[rsMapFilter]}</span>. Clic en la tarjeta nuevamente para quitar el filtro.`;
+    document.getElementById('rs-map-sub').textContent = `Resaltando: ${labels[rsMapFilter]}`;
+  } else {
+    hint.innerHTML = '▣ Hacé clic en una tarjeta para resaltar esos tickers en el mapa de fuerza relativa.';
+    document.getElementById('rs-map-sub').textContent = 'Eze Score vs Dist. Máx 52S — tamaño = market cap';
+  }
+  renderRSMap();
+}
+
+function matchesFilter(t) {
+  if (!rsMapFilter) return true;
+  const d = marketData[t.sym];
+  if (rsMapFilter === 'ema200') return d?.aboveEMA200;
+  if (rsMapFilter === 'sma50') return d?.aboveSMA50;
+  if (rsMapFilter === 'rs70') return (d?.rsScore||0) >= 70;
+  if (rsMapFilter === 'calidad') return d && d.rsScore >= 60 && d.volRel < 1.0 && d.aboveEMA200 && d.aboveSMA50;
+  return true;
+}
+
+// ===================================================
+// EZE SCORE
+// ===================================================
+function calcEzeScore(t) {
+  const d = marketData[t.sym]; if (!d || !d.price) return {score:0,criteria:0};
+  const c1 = (d.rsScore||0) >= 60;
+  const c2 = d.aboveEMA200;
+  const c3 = d.aboveSMA50;
+  const c4 = d.pct25minLow >= 25;
+  const c5 = d.volRel < 0.8;
+  const c6 = d.rsi < 70;
+  const c7 = d.volInusual;
+  const criteria = [c1,c2,c3,c4,c5,c6,c7].filter(Boolean).length;
+  const score = Math.min(100, Math.round((d.rsScore||0) * 0.6 + criteria * 5.7));
+  return {score, criteria, c1, c2, c3, c4, c5, c6, c7};
+}
+
+function renderEzeScore() {
+  const minCrit = parseInt(document.getElementById('score-min-crit')?.value || 2);
+  const top = parseInt(document.getElementById('score-top')?.value || 20);
+  const rows = filteredData
+    .map(t => ({t, d:marketData[t.sym], ez:calcEzeScore(t)}))
+    .filter(r => r.ez.criteria >= minCrit && r.d?.price)
+    .sort((a,b) => b.ez.score - a.ez.score)
+    .slice(0, top);
+  if (!rows.length) {
+    document.getElementById('eze-score-body').innerHTML = `<tr><td colspan="9" class="empty-msg">Sin resultados</td></tr>`;
+    return;
+  }
+  const dot = v => `<span class="dot ${v?'green':'red'}"></span>`;
+  document.getElementById('eze-score-body').innerHTML = rows.map(({t,d,ez}) => {
+    const sc = ez.score>=70?'green':ez.score>=40?'blue':'yellow';
+    return `<tr>
+      <td><span class="ticker-chip">${t.sym}</span></td>
+      <td><span class="score-badge ${sc}">${ez.score}</span></td>
+      <td><div class="progress-bar"><div class="progress-fill" style="width:${ez.score}%;background:${ez.score>=70?'var(--green)':ez.score>=40?'var(--blue)':'var(--yellow)'}"></div></div></td>
+      <td style="font-family:var(--mono);color:var(--text2);font-size:11px">${(d.rsScore||0).toFixed(1)}</td>
+      <td style="font-family:var(--mono);color:${d.volRel>1?'var(--orange)':'var(--text2)'};font-size:11px">${d.volRel.toFixed(2)}x</td>
+      <td>${dot(ez.c2)}</td><td>${dot(ez.c3)}</td><td>${dot(ez.c4)}</td><td>${dot(ez.c5)}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ===================================================
+// SCANNER
+// ===================================================
+function renderScanner() {
+  const rsMin = parseInt(document.getElementById('scan-rs-min')?.value || 60);
+  const rsiMax = parseInt(document.getElementById('scan-rsi-max')?.value || 100);
+  const rows = filteredData
+    .filter(t => { const d = marketData[t.sym]; return d?.price && (d.rsScore||0) >= rsMin && d.rsi <= rsiMax && d.aboveEMA200 && d.aboveSMA50; })
+    .sort((a,b) => (marketData[b.sym]?.rsScore||0) - (marketData[a.sym]?.rsScore||0));
+  if (!rows.length) {
+    document.getElementById('scanner-body').innerHTML = `<tr><td colspan="10" class="empty-msg">Sin resultados</td></tr>`;
+    return;
+  }
+  document.getElementById('scanner-body').innerHTML = rows.map(t => {
+    const d = marketData[t.sym];
+    const cls = d.chgPct >= 0 ? 'var(--green)' : 'var(--red)';
+    const mcapClass = t.mcap==='mega'?'mega':t.mcap==='large'?'large':'mid';
+    return `<tr>
+      <td><span class="ticker-chip">${t.sym}</span></td>
+      <td style="font-family:var(--mono)">$${d.price.toFixed(2)}</td>
+      <td style="font-family:var(--mono);color:${cls}">${d.chgPct>=0?'+':''}${d.chgPct.toFixed(2)}%</td>
+      <td style="color:var(--text3);font-size:11px">${t.sector}</td>
+      <td><span class="mcap-badge ${mcapClass}">${t.mcap.charAt(0).toUpperCase()+t.mcap.slice(1)}</span></td>
+      <td style="font-family:var(--mono);color:var(--blue)">${(d.rsScore||0).toFixed(1)}</td>
+      <td style="font-family:var(--mono);color:${d.rsi>70?'var(--orange)':'var(--text2)'}">${d.rsi}*</td>
+      <td style="font-family:var(--mono);color:${d.volRel>1.5?'var(--orange)':'var(--text2)'}">${d.volRel.toFixed(2)}x</td>
+      <td><span class="dot ${d.aboveEMA200?'green':'red'}"></span></td>
+      <td><span class="dot ${d.aboveSMA50?'green':'red'}"></span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ===================================================
+// SEMAFORO
+// ===================================================
+function renderSemaforo() {
+  const order = document.getElementById('sem-order')?.value || 'rs';
+  const top12 = [...filteredData]
+    .filter(t => marketData[t.sym]?.price)
+    .sort((a,b) => order==='rs'
+      ? (marketData[b.sym]?.rsScore||0)-(marketData[a.sym]?.rsScore||0)
+      : Math.abs(marketData[b.sym]?.chgPct||0)-Math.abs(marketData[a.sym]?.chgPct||0))
+    .slice(0,12);
+  document.getElementById('semaforo-grid').innerHTML = top12.map(t => {
+    const d = marketData[t.sym]; if (!d) return '';
+    const ez = calcEzeScore(t);
+    const cls = d.chgPct>=0?'pos':'neg';
+    return `<div class="semaforo-card ${d.volInusual?'vol-inusual':''}">
+      <div class="sem-header">
+        <span class="sem-ticker">${t.sym}</span>
+        <span class="sem-chg ${cls}">${d.chgPct>=0?'+':''}${d.chgPct.toFixed(2)}%</span>
+        ${d.volInusual?'<span class="vol-badge inusual">VOL</span>':''}
+      </div>
+      <div class="sem-row"><span class="sem-label">EMA/SMA200</span><span class="sem-val ${d.aboveEMA200?'green':'red'}">${d.aboveEMA200?'✓':'✗'} ${d.ema200>0?(((d.price/d.ema200)-1)*100).toFixed(1):'—'}%</span></div>
+      <div class="sem-row"><span class="sem-label">SMA50</span><span class="sem-val ${d.aboveSMA50?'green':'red'}">${d.aboveSMA50?'✓':'✗'} ${d.sma50>0?(((d.price/d.sma50)-1)*100).toFixed(1):'—'}%</span></div>
+      <div class="sem-row"><span class="sem-label">RSI*</span><span class="sem-val ${d.rsi>70?'orange':'green'}">${d.rsi}</span></div>
+      <div class="sem-row"><span class="sem-label">Eze Score</span><span class="sem-val ${ez.score>=70?'green':ez.score>=40?'':'red'}">${ez.score}</span></div>
+      <div class="sem-row"><span class="sem-label">Vol Rel</span><span class="sem-val ${d.volRel>1.5?'orange':'green'}">${d.volRel.toFixed(2)}x</span></div>
+    </div>`;
+  }).join('');
+}
+
+// ===================================================
+// CHARTS HELPERS
+// ===================================================
+const BASE_OPTS = (extra={}) => ({
+  responsive: true,
+  maintainAspectRatio: false,
+  devicePixelRatio: DPR,
+  animation: {duration:300},
+  ...extra
+});
+const SCALES = (xLabel, yLabel, yCb) => ({
+  x: { ticks:{color:'#8899aa',font:{size:9}}, grid:{color:'#1e2a38'}, title: xLabel?{display:true,text:xLabel,color:'#556070',font:{size:11}}:undefined },
+  y: { ticks:{color:'#8899aa',font:{size:9},callback:yCb||undefined}, grid:{color:'#1e2a38'}, title: yLabel?{display:true,text:yLabel,color:'#556070',font:{size:11}}:undefined },
+});
+function destroyChart(id) { if(charts[id]){charts[id].destroy();delete charts[id];} }
+
+// ===================================================
+// RS MAP
+// ===================================================
+function renderRSMap() {
+  destroyChart('rsmap');
+  const ctx = document.getElementById('rs-map-canvas')?.getContext('2d');
+  if (!ctx) return;
+  const groups = {green:[],yellow:[],red:[],orange:[],dim:[]};
+  filteredData.filter(t=>marketData[t.sym]?.price).forEach(t => {
+    const d = marketData[t.sym];
+    const pt = {x:d.rsScore||0, y:-((d.high52-d.price)/(d.high52||1)*100), r:t.mcap==='mega'?12:t.mcap==='large'?8:5, label:t.sym};
+    if (rsMapFilter && !matchesFilter(t)) groups.dim.push(pt);
+    else if (d.volInusual) groups.orange.push(pt);
+    else if ((d.rsScore||0)>=70) groups.green.push(pt);
+    else if ((d.rsScore||0)>=40) groups.yellow.push(pt);
+    else groups.red.push(pt);
+  });
+  const ds = (data,color,label,a='aa') => ({label,data,backgroundColor:color+a,borderColor:color,borderWidth:1});
+  charts['rsmap'] = new Chart(ctx, {
+    type:'bubble',
+    data:{datasets:[
+      ds(groups.green,'#00e5a0','RS>70'),ds(groups.yellow,'#f5c842','RS 40-70'),
+      ds(groups.red,'#ff4d6a','RS<40'),ds(groups.orange,'#ff8c42','Vol Inusual'),
+      ds(groups.dim,'#263040','Dim','44'),
+    ]},
+    options:{...BASE_OPTS(),plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.raw.label}: RS=${c.raw.x.toFixed(0)} Dist52S=${c.raw.y.toFixed(1)}%`}}},
+      scales:SCALES('Eze Score','Dist. Máx 52S (%)',v=>v+'%')}
+  });
+}
+
+// ===================================================
+// RS TREND
+// ===================================================
+function renderRSTrend() {
+  destroyChart('rstrend');
+  const ctx = document.getElementById('rs-trend-canvas')?.getContext('2d');
+  if (!ctx) return;
+  const rsMin = parseInt(document.getElementById('trend-rs-min')?.value||0);
+  const top = [...filteredData]
+    .filter(t => marketData[t.sym]?.price && (marketData[t.sym]?.rsScore||0)>=rsMin)
+    .sort((a,b)=>(marketData[b.sym]?.rsScore||0)-(marketData[a.sym]?.rsScore||0)).slice(0,12);
+  charts['rstrend'] = new Chart(ctx, {
+    type:'bar',
+    data:{labels:top.map(t=>t.sym),datasets:[{
+      label:'Eze Score', data:top.map(t=>marketData[t.sym]?.rsScore||0),
+      backgroundColor:top.map(t=>{const s=marketData[t.sym]?.rsScore||0;return s>=70?'#00e5a0cc':s>=40?'#4d9fffcc':'#f5c842cc';}),
+      borderRadius:3
+    }]},
+    options:{...BASE_OPTS({plugins:{legend:{display:false}}}),scales:SCALES(null,'Eze Score',v=>v)}
+  });
+}
+
+// ===================================================
+// VOL REL
+// ===================================================
+function toggleVolRelSort() {
+  volRelSortDesc = !volRelSortDesc;
+  document.getElementById('volrel-sort-btn').textContent = volRelSortDesc ? '↓ Mayor' : '↑ Menor';
+  renderVolRel();
+}
+function renderVolRel() {
+  destroyChart('volrel');
+  const ctx = document.getElementById('vol-rel-canvas')?.getContext('2d');
+  if (!ctx) return;
+  const rsMin = parseInt(document.getElementById('volrel-rs-min')?.value||0);
+  const data = [...filteredData]
+    .filter(t => marketData[t.sym]?.price && (marketData[t.sym]?.rsScore||0)>=rsMin)
+    .sort((a,b) => volRelSortDesc
+      ? (marketData[b.sym]?.volRel||0)-(marketData[a.sym]?.volRel||0)
+      : (marketData[a.sym]?.volRel||0)-(marketData[b.sym]?.volRel||0))
+    .slice(0,30);
+  charts['volrel'] = new Chart(ctx, {
+    type:'bar',
+    data:{labels:data.map(t=>t.sym),datasets:[{
+      data:data.map(t=>marketData[t.sym]?.volRel||0),
+      backgroundColor:data.map(t=>marketData[t.sym]?.volInusual?'#ff8c42cc':'#00e5a066'),
+      borderColor:data.map(t=>marketData[t.sym]?.volInusual?'#ff8c42':'#00e5a0'),
+      borderWidth:1, borderRadius:2
+    }]},
+    options:{...BASE_OPTS({plugins:{legend:{display:false}}}),scales:SCALES(null,null,v=>v+'x')}
+  });
+}
+
+// ===================================================
+// VOL INUSUAL
+// ===================================================
+function renderVolInusual() {
+  destroyChart('volinusual');
+  const ctx = document.getElementById('vol-inusual-canvas')?.getContext('2d');
+  if (!ctx) return;
+  const rsMin = parseInt(document.getElementById('volinusual-rs-min')?.value||0);
+  const inusuales = filteredData
+    .filter(t => marketData[t.sym]?.price && marketData[t.sym]?.volInusual && (marketData[t.sym]?.rsScore||0)>=rsMin)
+    .sort((a,b)=>(marketData[b.sym]?.volRel||0)-(marketData[a.sym]?.volRel||0)).slice(0,15);
+  if (!inusuales.length) { ctx.fillStyle='#556070';ctx.font='13px DM Sans';ctx.textAlign='center';ctx.fillText('Sin vol. inusual con los filtros actuales',ctx.canvas.width/2,100);return; }
+  charts['volinusual'] = new Chart(ctx, {
+    type:'bar',
+    data:{labels:inusuales.map(t=>t.sym),datasets:[{
+      data:inusuales.map(t=>((marketData[t.sym]?.volRel||1)-1)*100),
+      backgroundColor:inusuales.map(t=>marketData[t.sym]?.chgPct>=0?'#ff8c42cc':'#4d9fffcc'),
+      borderRadius:4
+    }]},
+    options:{...BASE_OPTS({plugins:{legend:{display:false}}}),scales:SCALES(null,null,v=>'+'+Math.round(v)+'%')}
+  });
+}
+
+// ===================================================
+// RSI vs RS
+// ===================================================
+function renderRSIvsRS() {
+  destroyChart('rsirs');
+  const ctx = document.getElementById('rsi-rs-canvas')?.getContext('2d');
+  if (!ctx) return;
+  const rsMin = parseInt(document.getElementById('rsirs-rs-min')?.value||0);
+  const ideal=[],over=[],rest=[];
+  filteredData.filter(t=>marketData[t.sym]?.price&&(marketData[t.sym]?.rsScore||0)>=rsMin).forEach(t => {
+    const d = marketData[t.sym];
+    const pt={x:d.rsScore||0,y:d.rsi,label:t.sym};
+    if (d.rsi>70) over.push(pt); else if ((d.rsScore||0)>=60) ideal.push(pt); else rest.push(pt);
+  });
+  charts['rsirs'] = new Chart(ctx, {
+    type:'scatter',
+    data:{datasets:[
+      {label:'Ideal',data:ideal,backgroundColor:'#00e5a088',pointRadius:5},
+      {label:'Sobrecomprado',data:over,backgroundColor:'#ff8c4288',pointRadius:5},
+      {label:'Resto',data:rest,backgroundColor:'#55607088',pointRadius:4},
+    ]},
+    options:{...BASE_OPTS(),
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.raw.label}: RS=${c.raw.x} RSI=${c.raw.y}*`}}},
+      scales:{
+        x:{ticks:{color:'#556070',font:{size:10}},grid:{color:'#1e2a38'},min:0,max:100,title:{display:true,text:'Eze Score',color:'#556070',font:{size:11}}},
+        y:{ticks:{color:'#556070',font:{size:10}},grid:{color:'#1e2a38'},min:0,max:100,title:{display:true,text:'RSI* (estimado)',color:'#556070',font:{size:11}}}
+      }}
+  });
+}
+
+// ===================================================
+// TOP BAR
+// ===================================================
+function renderTopBar() {
+  destroyChart('topbar');
+  const ctx = document.getElementById('top-bar-canvas')?.getContext('2d');
+  if (!ctx) return;
+  const rsMin = parseInt(document.getElementById('topbar-rs-min')?.value||0);
+  const top = [...filteredData]
+    .filter(t=>marketData[t.sym]?.price&&(marketData[t.sym]?.rsScore||0)>=rsMin)
+    .map(t=>({t,pct:marketData[t.sym]?.pct25minLow||0}))
+    .sort((a,b)=>b.pct-a.pct).slice(0,15);
+  charts['topbar'] = new Chart(ctx, {
+    type:'bar',
+    data:{labels:top.map(r=>r.t.sym),datasets:[{
+      data:top.map(r=>r.pct),
+      backgroundColor:top.map(r=>r.pct>=100?'#00e5a0cc':r.pct>=50?'#f5c842cc':'#ff8c42cc'),
+      borderRadius:4
+    }]},
+    options:{...BASE_OPTS({plugins:{legend:{display:false}}}),scales:SCALES(null,null,v=>'+'+Math.round(v)+'%')}
+  });
+}
+
+// ===================================================
+// PORTFOLIO
+// ===================================================
+function openAddModal() {
+  document.getElementById('modal-ticker-input').value='';
+  document.getElementById('ticker-validate-row').innerHTML='';
+  document.getElementById('m-price').value='';
+  document.getElementById('m-qty').value='';
+  document.getElementById('m-tc').value='';
+  document.getElementById('m-ratio').value='';
+  document.getElementById('m-date').value=new Date().toISOString().split('T')[0];
+  selectedTicker=null;
+  setTipo('cedear');
+  document.getElementById('add-modal').classList.remove('hidden');
+}
+
+function setTipo(tipo) {
+  currentTipo=tipo;
+  ['cedear','etf','arg'].forEach(t=>document.getElementById('tipo-'+t)?.classList.toggle('active',t===tipo));
+  const labels={cedear:'Buscar ticker (CEDEAR — acción USA)',etf:'Buscar ticker (ETF CEDEAR)',arg:'Buscar ticker (Acción ARG / ADR)'};
+  document.getElementById('modal-ticker-label').textContent=labels[tipo];
+  document.getElementById('ratio-group').style.display=tipo==='arg'?'none':'block';
+  document.getElementById('modal-ticker-input').value='';
+  document.getElementById('ticker-validate-row').innerHTML='';
+  selectedTicker=null;
+  renderTickerDropdown('');
+}
+
+// ===== Ticker Search / Dropdown =====
+function getTickerListForTipo() {
+  if (currentTipo==='etf') return TICKER_LIST.filter(t=>t.tipo==='etf');
+  if (currentTipo==='arg') return TICKER_LIST.filter(t=>t.tipo==='arg'||['YPF','GGAL','MELI','GLOB','PAM','CEPU','BMA','SUPV','LOMA','IRS','DESP','TX','CRES','TS'].includes(t.sym));
+  return TICKER_LIST.filter(t=>t.tipo!=='etf'&&t.tipo!=='arg');
+}
+
+function onTickerInput() {
+  const q=document.getElementById('modal-ticker-input').value.toUpperCase().trim();
+  renderTickerDropdown(q);
+  selectedTicker=null;
+  document.getElementById('ticker-validate-row').innerHTML='';
+}
+
+function renderTickerDropdown(q) {
+  const list=getTickerListForTipo();
+  const filtered=q.length===0 ? list.slice(0,20) : list.filter(t=>t.sym.includes(q)||t.name.toUpperCase().includes(q)).slice(0,15);
+  const dd=document.getElementById('ticker-dropdown');
+  if (!filtered.length){dd.classList.remove('open');return;}
+  const tipoColors={etf:'color:var(--green)',arg:'color:var(--yellow)',cedear:'color:var(--blue)'};
+  dd.innerHTML=filtered.map((t,i)=>
+    `<div class="ticker-opt" data-sym="${t.sym}" data-i="${i}" onmousedown="selectTicker('${t.sym}')">
+      <span><span class="ticker-opt-sym">${t.sym}</span> <span class="ticker-opt-name">${t.name}</span></span>
+      <span class="ticker-opt-type" style="${tipoColors[t.tipo||'cedear']}">${(t.tipo||'cedear').toUpperCase()}</span>
+    </div>`
+  ).join('');
+  dd.classList.add('open');
+  tickerFocusIndex=-1;
+}
+
+function openDropdown() {
+  renderTickerDropdown(document.getElementById('modal-ticker-input').value.toUpperCase().trim());
+}
+function closeDropdown() {
+  document.getElementById('ticker-dropdown').classList.remove('open');
+}
+
+function onTickerKeydown(e) {
+  const dd=document.getElementById('ticker-dropdown');
+  const opts=[...dd.querySelectorAll('.ticker-opt')];
+  if (e.key==='ArrowDown'){tickerFocusIndex=Math.min(tickerFocusIndex+1,opts.length-1);opts.forEach((o,i)=>o.classList.toggle('focused',i===tickerFocusIndex));e.preventDefault();}
+  else if(e.key==='ArrowUp'){tickerFocusIndex=Math.max(tickerFocusIndex-1,0);opts.forEach((o,i)=>o.classList.toggle('focused',i===tickerFocusIndex));e.preventDefault();}
+  else if(e.key==='Enter'&&tickerFocusIndex>=0){const sym=opts[tickerFocusIndex]?.dataset?.sym;if(sym)selectTicker(sym);}
+  else if(e.key==='Escape'){closeDropdown();}
+}
+
+async function selectTicker(sym) {
+  document.getElementById('modal-ticker-input').value=sym;
+  document.getElementById('ticker-dropdown').classList.remove('open');
+  const row=document.getElementById('ticker-validate-row');
+  row.innerHTML=`<span class="validate-spin"></span><span style="font-size:11px;color:var(--text3)">Verificando ${sym} en Yahoo Finance...</span>`;
+  selectedTicker=null;
+
+  try {
+    // Try to get real price for this ticker
+    let price=null, name='';
+    if (marketData[sym]?.price) {
+      price=marketData[sym].price;
+      const found=TICKER_LIST.find(t=>t.sym===sym);
+      name=found?.name||sym;
+    } else {
+      // Fetch individual quote
+      const results=await fetchQuotes([sym]);
+      if(results.length>0&&results[0].regularMarketPrice){
+        price=results[0].regularMarketPrice;
+        name=results[0].shortName||results[0].longName||sym;
+        // Store in marketData for portfolio use
+        marketData[sym]={price,chg:results[0].regularMarketChange||0,chgPct:results[0].regularMarketChangePercent||0,isReal:true};
+      }
+    }
+    if(price!=null){
+      row.innerHTML=`<span style="font-size:11px;" class="form-hint ok">✓ ${sym} encontrado — Precio actual: <strong>$${price.toFixed(2)}</strong>${name?' ('+name+')':''}</span>`;
+      selectedTicker=sym;
+    } else {
+      row.innerHTML=`<span class="form-hint err">✗ No se encontró ${sym} en Yahoo Finance. Verificá el símbolo.</span>`;
+    }
+  } catch(e) {
+    row.innerHTML=`<span class="form-hint warn">⚠ No se pudo verificar — podés continuar igual si estás seguro del símbolo.</span>`;
+    selectedTicker=sym; // Allow anyway if can't connect
+  }
+}
+
+function updateTCHint() {
+  const tc=parseFloat(document.getElementById('m-tc').value)||0;
+  const price=parseFloat(document.getElementById('m-price').value)||0;
+  const hint=document.getElementById('tc-hint');
+  if(tc>0&&price>0){
+    hint.textContent=`Tu costo por unidad sería ≈ $${(price/tc).toFixed(4)} USD`;
+    hint.className='form-hint ok';
+  } else {
+    hint.textContent='Usá el dólar CCL o MEP del día de compra para calcular tu costo real en USD.';
+    hint.className='form-hint';
+  }
+}
+
+function closeModal(id){document.getElementById(id).classList.add('hidden');}
+
+function savePosition(){
+  const ticker=(selectedTicker||document.getElementById('modal-ticker-input').value.trim().toUpperCase());
+  const date=document.getElementById('m-date').value;
+  const priceARS=parseFloat(document.getElementById('m-price').value);
+  const qty=parseFloat(document.getElementById('m-qty').value);
+  const tc=parseFloat(document.getElementById('m-tc').value)||1;
+  const ratio=parseFloat(document.getElementById('m-ratio').value)||1;
+  if(!ticker||!priceARS||!qty||!date){alert('Completá todos los campos (ticker, fecha, precio, cantidad)');return;}
+  if(tc<100&&currentTipo!=='arg'){if(!confirm(`TC=${tc} es muy bajo para pesos. Si compraste en USD directamente ingresá 1. ¿Continuar?`))return;}
+  const avgPriceUSD=priceARS/tc;
+  const existing=positions.find(p=>p.ticker===ticker);
+  if(existing){
+    const totalQty=existing.qty+qty;
+    existing.avgPriceUSD=(existing.avgPriceUSD*existing.qty+avgPriceUSD*qty)/totalQty;
+    existing.qty=totalQty; existing.ratio=ratio; existing.tipo=currentTipo;
+    existing.buys=existing.buys||[];
+    existing.buys.push({date,priceARS,tc,qty,avgPriceUSD,tipo:currentTipo});
+  } else {
+    positions.push({ticker,tipo:currentTipo,qty,avgPriceUSD,ratio,buys:[{date,priceARS,tc,qty,avgPriceUSD,tipo:currentTipo}]});
+  }
+  localStorage.setItem('eze_positions_v3',JSON.stringify(positions));
+  closeModal('add-modal');
+  refreshPortfolio();
+}
+
+function deletePosition(ticker){
+  if(!confirm(`¿Eliminar posición de ${ticker}?`))return;
+  positions=positions.filter(p=>p.ticker!==ticker);
+  localStorage.setItem('eze_positions_v3',JSON.stringify(positions));
+  refreshPortfolio();
+}
+
+function refreshPortfolio(){
+  if(document.getElementById('page-portfolio').style.display==='none')return;
+  positions.forEach(p=>{
+    const d=marketData[p.ticker];
+    const ratio=p.ratio||1;
+    p.currentPriceUSD=d?.price?d.price*ratio:null;
+    p.valueUSD=p.currentPriceUSD!=null?p.currentPriceUSD*p.qty:null;
+    p.costUSD=p.avgPriceUSD*p.qty;
+    p.pnlUSD=p.valueUSD!=null?p.valueUSD-p.costUSD:null;
+    p.pnlPct=p.valueUSD!=null&&p.costUSD>0?(p.pnlUSD/p.costUSD)*100:null;
+    p.isReal=d?.isReal||false;
+  });
+  const validPos=positions.filter(p=>p.valueUSD!=null);
+  const totalValue=validPos.reduce((s,p)=>s+p.valueUSD,0);
+  const totalCost=validPos.reduce((s,p)=>s+p.costUSD,0);
+  const totalPnL=totalValue-totalCost;
+  const totalRet=totalCost>0?(totalPnL/totalCost)*100:0;
+  document.getElementById('port-total').textContent='$'+totalValue.toFixed(2);
+  const pnlEl=document.getElementById('port-pnl');
+  pnlEl.textContent=(totalPnL>=0?'+':'')+'$'+totalPnL.toFixed(2);
+  pnlEl.className='port-value '+(totalPnL>=0?'green':'red');
+  const retEl=document.getElementById('port-ret');
+  retEl.textContent=(totalRet>=0?'+':'')+totalRet.toFixed(2)+'%';
+  retEl.className='port-value '+(totalRet>=0?'green':'red');
+  document.getElementById('port-pos').textContent=positions.length;
+  if(validPos.length>0){
+    const best=[...validPos].sort((a,b)=>b.pnlPct-a.pnlPct)[0];
+    const worst=[...validPos].sort((a,b)=>a.pnlPct-b.pnlPct)[0];
+    document.getElementById('port-best').textContent=`${best.ticker} +${best.pnlPct.toFixed(1)}%`;
+    document.getElementById('port-worst').textContent=`${worst.ticker} ${worst.pnlPct.toFixed(1)}%`;
+  }
+  renderDonut(validPos,totalValue);
+  renderEvolution();
+  renderPositionsTable();
+  renderFCITable();
+  if(validPos.length>0){
+    const today=new Date().toISOString().split('T')[0];
+    const last=portfolioHistory[portfolioHistory.length-1];
+    if(!last||last.date!==today){portfolioHistory.push({date:today,value:totalValue});if(portfolioHistory.length>365)portfolioHistory.shift();localStorage.setItem('eze_history_v3',JSON.stringify(portfolioHistory));}
+  }
+}
+
+function renderDonut(pos,totalValue){
+  if(donutChart){donutChart.destroy();donutChart=null;}
+  const ctx=document.getElementById('donut-canvas')?.getContext('2d');if(!ctx)return;
+  if(!pos.length){document.getElementById('donut-empty').style.display='block';document.getElementById('donut-canvas').style.display='none';return;}
+  document.getElementById('donut-empty').style.display='none';document.getElementById('donut-canvas').style.display='block';
+  const COLORS=['#00e5a0','#4d9fff','#f5c842','#ff8c42','#a78bfa','#34d399','#60a5fa','#fbbf24','#f87171'];
+  donutChart=new Chart(ctx,{type:'doughnut',data:{labels:pos.map(p=>p.ticker),datasets:[{data:pos.map(p=>totalValue>0?(p.valueUSD/totalValue*100).toFixed(1):0),backgroundColor:COLORS.slice(0,pos.length),borderWidth:0,hoverOffset:8}]},options:{devicePixelRatio:DPR,cutout:'65%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.label}: ${c.raw}%`}}}}});
+  document.getElementById('donut-legend').innerHTML=pos.map((p,i)=>`<div class="legend-item"><div class="legend-dot" style="background:${COLORS[i]||'#666'}"></div>${p.ticker}</div>`).join('');
+}
+
+function renderEvolution(){
+  if(evoChart){evoChart.destroy();evoChart=null;}
+  const ctx=document.getElementById('evolution-canvas')?.getContext('2d');if(!ctx)return;
+  document.getElementById('evolution-empty').style.display=portfolioHistory.length<2?'block':'none';
+  if(portfolioHistory.length<2)return;
+  evoChart=new Chart(ctx,{type:'line',data:{labels:portfolioHistory.map(h=>h.date),datasets:[{data:portfolioHistory.map(h=>h.value),borderColor:'#00e5a0',backgroundColor:'rgba(0,229,160,.1)',fill:true,tension:.4,pointRadius:3,pointBackgroundColor:'#00e5a0'}]},options:{...BASE_OPTS({plugins:{legend:{display:false}}}),scales:SCALES(null,null,v=>'$'+v.toFixed(0))}});
+}
+
+function renderPositionsTable(){
+  if(!positions.length){document.getElementById('pos-table-body').innerHTML=`<tr><td colspan="10" class="empty-msg">Sin posiciones. Hacé clic en '+ Agregar Posición'</td></tr>`;return;}
+  document.getElementById('pos-table-body').innerHTML=positions.map(p=>{
+    const pnlCls=p.pnlUSD>=0?'pos':'neg';
+    const sign=p.pnlUSD>=0?'+':'';
+    const chgSign=p.pnlPct>=0?'+':'';
+    const tipoBadge=`<span class="tipo-pill ${p.tipo||'cedear'}">${(p.tipo||'cedear').toUpperCase()}</span>`;
+    const realBadge=p.isReal?'':'<span style="font-size:9px;color:var(--text3)">(sin datos)</span>';
+    return `<tr>
+      <td><span class="ticker-chip">${p.ticker}</span></td>
+      <td>${tipoBadge}</td>
+      <td style="font-family:var(--mono)">$${p.avgPriceUSD.toFixed(4)}</td>
+      <td style="font-family:var(--mono);color:${p.isReal?'var(--text)':'var(--text3)'}">${p.currentPriceUSD!=null?'$'+p.currentPriceUSD.toFixed(2):'—'} ${realBadge}</td>
+      <td class="pos-pnl ${pnlCls}" style="font-family:var(--mono)">${p.pnlPct!=null?chgSign+p.pnlPct.toFixed(2)+'%':'—'}</td>
+      <td style="font-family:var(--mono)">${p.qty}</td>
+      <td style="font-family:var(--mono)">${p.valueUSD!=null?'$'+p.valueUSD.toFixed(2):'—'}</td>
+      <td class="pos-pnl ${pnlCls}" style="font-family:var(--mono)">${p.pnlUSD!=null?sign+'$'+p.pnlUSD.toFixed(2):'—'}</td>
+      <td style="font-family:var(--mono);color:var(--text3)">${(p.ratio||1).toFixed(4)}</td>
+      <td><button class="btn btn-sm" onclick="deletePosition('${p.ticker}')" style="color:var(--red);border-color:var(--red-dim)">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ===================================================
+// FCIs
+// ===================================================
+function openFCIModal(){
+  ['fci-name','fci-cuotas','fci-vcn-compra','fci-vcn-actual'].forEach(id=>{document.getElementById(id).value='';});
+  document.getElementById('fci-date').value=new Date().toISOString().split('T')[0];
+  document.getElementById('fci-modal').classList.remove('hidden');
+}
+function saveFCI(){
+  const name=document.getElementById('fci-name').value.trim().toUpperCase();
+  const cuotas=parseFloat(document.getElementById('fci-cuotas').value);
+  const vcnCompra=parseFloat(document.getElementById('fci-vcn-compra').value);
+  const vcnActual=parseFloat(document.getElementById('fci-vcn-actual').value);
+  const date=document.getElementById('fci-date').value;
+  if(!name||!cuotas||!vcnCompra||!vcnActual||!date){alert('Completá todos los campos del FCI');return;}
+  fcis.push({id:Date.now().toString(),name,cuotas,vcnCompra,vcnActual,date});
+  localStorage.setItem('eze_fcis_v3',JSON.stringify(fcis));
+  closeModal('fci-modal');renderFCITable();
+}
+function openUpdateVCN(id){
+  const f=fcis.find(f=>f.id===id);if(!f)return;
+  document.getElementById('vcn-fci-id').value=id;
+  document.getElementById('vcn-fci-name').textContent=f.name;
+  document.getElementById('vcn-new-value').value=f.vcnActual;
+  document.getElementById('vcn-modal').classList.remove('hidden');
+}
+function updateVCN(){
+  const id=document.getElementById('vcn-fci-id').value;
+  const v=parseFloat(document.getElementById('vcn-new-value').value);
+  if(!v){alert('Ingresá un VCN válido');return;}
+  const f=fcis.find(f=>f.id===id);
+  if(f){f.vcnActual=v;}
+  localStorage.setItem('eze_fcis_v3',JSON.stringify(fcis));
+  closeModal('vcn-modal');renderFCITable();
+}
+function deleteFCI(id){
+  if(!confirm('¿Eliminar este FCI?'))return;
+  fcis=fcis.filter(f=>f.id!==id);
+  localStorage.setItem('eze_fcis_v3',JSON.stringify(fcis));
+  renderFCITable();
+}
+function renderFCITable(){
+  if(!fcis.length){document.getElementById('fci-table-body').innerHTML=`<tr><td colspan="8" class="empty-msg">Sin FCIs cargados.<br><span style="font-size:11px;color:var(--text3)">Para IOLCAMA: en IOL ir a Fondos → seleccioná el fondo → copiá el Valor Cuotaparte.</span></td></tr>`;return;}
+  document.getElementById('fci-table-body').innerHTML=fcis.map(f=>{
+    const va=f.cuotas*f.vcnActual,vc=f.cuotas*f.vcnCompra,pnl=va-vc,pct=vc>0?pnl/vc*100:0;
+    const cls=pnl>=0?'pos':'neg';const sign=pnl>=0?'+':'';
+    return `<tr>
+      <td><span class="ticker-chip" style="color:#a78bfa">${f.name}</span></td>
+      <td style="font-family:var(--mono)">${f.cuotas.toFixed(6)}</td>
+      <td style="font-family:var(--mono)">$${f.vcnCompra.toFixed(4)}</td>
+      <td style="font-family:var(--mono)">$${f.vcnActual.toFixed(4)} <button class="update-vcn-btn" onclick="openUpdateVCN('${f.id}')">✎</button></td>
+      <td style="font-family:var(--mono)">$${va.toLocaleString('es-AR',{maximumFractionDigits:2})}</td>
+      <td class="pos-pnl ${cls}" style="font-family:var(--mono)">${sign}$${pnl.toLocaleString('es-AR',{maximumFractionDigits:2})}</td>
+      <td class="pos-pnl ${cls}" style="font-family:var(--mono)">${sign}${pct.toFixed(2)}%</td>
+      <td><button class="btn btn-sm" onclick="deleteFCI('${f.id}')" style="color:var(--red);border-color:var(--red-dim)">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ===================================================
+// INIT
+// ===================================================
+document.addEventListener('DOMContentLoaded',()=>{
+  showPage('home');
+  loadAllData();
+  setInterval(()=>loadAllData(false),120000); // auto-refresh every 2 min
+  ['add-modal','fci-modal','vcn-modal'].forEach(id=>{
+    document.getElementById(id)?.addEventListener('click',function(e){if(e.target===this)closeModal(id);});
+  });
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')['add-modal','fci-modal','vcn-modal'].forEach(id=>closeModal(id));
+});
+</script>
+</body>
+</html>
